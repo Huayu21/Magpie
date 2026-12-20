@@ -3,8 +3,9 @@
 .SYNOPSIS
 Downloads and verifies the third-party SDK inputs of the slim frame-generation
 build (NVIDIA DLSS headers/lib, Intel XeSS SDK, AMD FidelityFX SDK, NVAPI
-headers and the DLSSG SM86 community runtime) and lays them out for
-DLSSSdkDir / XeSSSdkDir / FSR3SdkDir / NvapiSdkDir / DlssgSm86RuntimeDir.
+headers, NVIDIA Optical Flow interface headers and the DLSSG SM86 community
+runtime) and lays them out for DLSSSdkDir / XeSSSdkDir / FSR3SdkDir /
+NvapiSdkDir / NvidiaOpticalFlowSdkDir / DlssgSm86RuntimeDir.
 
 .DESCRIPTION
 Every download is pinned by URL, size and SHA256. Re-running against an
@@ -12,8 +13,8 @@ already populated OutputDirectory only re-downloads missing or mismatched
 files. No downloaded binary is executed.
 
 .PARAMETER OutputDirectory
-Directory that receives dlss-sdk/, xess-sdk/, fx-sdk/, nvapi-sdk/ and
-dlssg-sm86/.
+Directory that receives dlss-sdk/, xess-sdk/, fx-sdk/, nvapi-sdk/,
+nvof-sdk/ and dlssg-sm86/.
 #>
 param(
     [Parameter(Mandatory = $true)]
@@ -207,6 +208,12 @@ Write-Output "AMD FidelityFX SDK 2.3.0 verified (FG 3.1.6 / swapchain 3.1.7 sign
 #####################################################################
 $nvapiDir = Join-Path $OutputDirectory 'nvapi-sdk'
 & (Join-Path $PSScriptRoot 'Fetch-NvapiHeaders.ps1') -OutputDirectory $nvapiDir
+
+#####################################################################
+# NVIDIA Optical Flow SDK 5.0 interface headers (optional NVOF provider)
+#####################################################################
+$nvofDir = Join-Path $OutputDirectory 'nvof-sdk'
+& (Join-Path $PSScriptRoot 'Fetch-NvofSdk.ps1') -OutputDirectory $nvofDir
 
 #####################################################################
 # DLSSG SM86 community runtime (pinned by DlssgSm86Package.h)

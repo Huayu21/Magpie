@@ -60,7 +60,7 @@ jobs:
       uses: actions/cache@v6
       with:
         path: ${{ runner.temp }}/framegen-sdks
-        key: FrameGenSdks-v1-${{ hashFiles('scripts/Fetch-FrameGenSdks.ps1', 'scripts/Fetch-DlssgSm86.ps1', 'scripts/DlssgSm86Package.ps1', 'scripts/Fetch-NvapiHeaders.ps1', 'src/Shared/DlssgSm86Package.h') }}
+        key: FrameGenSdks-v2-${{ hashFiles('scripts/Fetch-FrameGenSdks.ps1', 'scripts/Fetch-DlssgSm86.ps1', 'scripts/DlssgSm86Package.ps1', 'scripts/Fetch-NvapiHeaders.ps1', 'scripts/Fetch-NvofSdk.ps1', 'src/Shared/DlssgSm86Package.h') }}
 
     - name: Fetch frame-generation SDKs
       shell: pwsh
@@ -77,10 +77,12 @@ jobs:
             <EnableDLSSFrameGeneration>true</EnableDLSSFrameGeneration>
             <EnableFSR3FrameGeneration>true</EnableFSR3FrameGeneration>
             <EnableXeSSFrameGeneration>true</EnableXeSSFrameGeneration>
+            <EnableNvidiaOpticalFlow>true</EnableNvidiaOpticalFlow>
             <DLSSSdkDir>$deps\dlss-sdk</DLSSSdkDir>
             <FSR3SdkDir>$deps\fx-sdk</FSR3SdkDir>
             <XeSSSdkDir>$deps\xess-sdk</XeSSSdkDir>
             <NvapiSdkDir>$deps\nvapi-sdk</NvapiSdkDir>
+            <NvidiaOpticalFlowSdkDir>$deps\nvof-sdk</NvidiaOpticalFlowSdkDir>
             <DlssgSm86RuntimeDir>$deps\dlssg-sm86</DlssgSm86RuntimeDir>
           </PropertyGroup>
         </Project>
