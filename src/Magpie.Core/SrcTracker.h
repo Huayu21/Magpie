@@ -36,6 +36,7 @@ public:
 		_childChangeDeferred = false;
 		_isSessionForeground = false;
 		_isSourceForeground = false;
+		_isBorderlessFullscreen = false;
 	}
 
 	bool UpdateState(
@@ -82,6 +83,12 @@ public:
 		return _isMaximized;
 	}
 
+	// 源窗口是否为覆盖整个显示器的无边框全屏窗口（窗口全屏游戏）。
+	// slim 允许这类窗口使用窗口模式缩放。
+	bool IsBorderlessFullscreen() const noexcept {
+		return _isBorderlessFullscreen;
+	}
+
 	SrcWindowKind WindowKind() const noexcept {
 		return _windowKind;
 	}
@@ -117,6 +124,7 @@ private:
 	bool _isSessionForeground = false;
 	bool _isSourceForeground = false;
 	bool _isMaximized = false;
+	bool _isBorderlessFullscreen = false;
 	bool _isMoving = false;
 	SourcePlacementTransition _placementTransition;
 	bool _placementChangeDeferred = false;

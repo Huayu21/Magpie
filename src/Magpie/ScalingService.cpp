@@ -263,7 +263,7 @@ static ManualCaptureResolution ResolveManualCapture(
 	bool isDisplay = false;
 	if (const auto* window = std::get_if<SessionWindowIdentity>(&source)) {
 		const HWND hwnd = window->window;
-		if (!window->Matches() || !IsWindowVisible(hwnd) || IsIconic(hwnd) ||
+		if (!window->Matches() || !IsWindowVisible(hwnd) ||
 			WindowHelper::IsForbiddenSystemWindow(hwnd) || Win32Helper::IsWindowHung(hwnd) ||
 			!MonitorFromWindow(hwnd, MONITOR_DEFAULTTONULL)) {
 			result.preview.blockReason = ManualCaptureBlockReason::WindowUnavailable;
@@ -275,8 +275,11 @@ static ManualCaptureResolution ResolveManualCapture(
 		sourceName = Win32Helper::GetWindowTitle(hwnd);
 		result.preview.profileName = profile.name;
 
+		// slim: 无边框全屏（窗口全屏游戏）允许窗口模式，覆盖层与游戏画面 1:1 等大。
+		// 最小化的窗口也可以选择：启用时先还原窗口再开始缩放。
+		const bool borderlessFullscreen = IsBorderlessFullscreenSource(hwnd);
 		bool isMaximized = IsZoomed(hwnd);
-		if (!isMaximized) {
+		if (!isMaximized && !IsIconic(hwnd) && !borderlessFullscreen) {
 			if (const HMONITOR hMon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONULL)) {
 				MONITORINFO mi{ .cbSize = sizeof(mi) };
 				RECT frameRect{}, clientRect{};
@@ -287,6 +290,9 @@ static ManualCaptureResolution ResolveManualCapture(
 					isMaximized = true;
 				}
 			}
+		}
+		if (borderlessFullscreen) {
+			isMaximized = false;
 		}
 		const bool blockedBy3d = profile.Is3DGameMode();
 		const bool blockedByDda = profile.captureMethod == CaptureMethod::DesktopDuplication;
@@ -406,14 +412,22 @@ ManualCapturePreview ScalingService::PreviewManualCapture(
 
 bool ScalingService::StartManualCapture(const ManualCaptureSource& source, const ManualCaptureOptions& options) {
 	if (!_scalingRuntime || _isManualCaptureActive || _scalingRuntime->State() != ScalingState::Idle) return false;
-	auto request = ResolveManualCapture(source, options);
-	if (!request.preview.valid) return false;
 	const auto* identity = std::get_if<SessionWindowIdentity>(&source);
 	const HWND window = identity ? identity->window : nullptr;
 	if (identity && !identity->Matches()) return false;
+	// 最小化的窗口先还原，使全屏/最大化判断和启动都基于恢复后的窗口状态
+	if (window && IsIconic(window)) {
+		ShowWindow(window, SW_RESTORE);
+	}
+	auto request = ResolveManualCapture(source, options);
+	if (!request.preview.valid) return false;
 
 	Profile effectiveProfile = *request.profile;
 	effectiveProfile.scalingMode = request.preview.resolvedScalingMode;
+	// 无边框全屏窗口的窗口模式覆盖层必须与游戏画面 1:1 等大，只做补帧不做缩放
+	if (request.preview.windowed && IsBorderlessFullscreenSource(window)) {
+		effectiveProfile.initialWindowedScaleFactor = InitialWindowedScaleFactor::x1;
+	}
 
 	std::wstring sourceName;
 	if (window) {
@@ -1173,6 +1187,11 @@ ScalingError ScalingService::_StartScaleImpl(HWND hWnd, const Profile& profile, 
 		break;
 	}
 
+	// 无边框全屏窗口的窗口模式覆盖层必须与游戏画面 1:1 等大，避免旧配置的放大倍率把覆盖层撑出屏幕
+	if (windowedMode && IsBorderlessFullscreenSource(hWnd)) {
+		options.initialWindowedScaleFactor = 1.0f;
+	}
+
 	if (hWnd && regionOverride.has_value()) {
 		options.cropping = regionOverride->cropping;
 		options.cropTargetChildHwnd = regionOverride->trackedChildHwnd;
@@ -1229,7 +1248,8 @@ ScalingError ScalingService::_StartScaleImpl(HWND hWnd, const Profile& profile, 
 	options.IsFontCacheDisabled(settings.IsFontCacheDisabled());
 	options.IsSaveEffectSources(settings.IsSaveEffectSources());
 	options.IsWarningsAreErrors(settings.IsWarningsAreErrors());
-	options.IsAllowScalingMaximized(profile.IsAllowScalingMaximized() || (hWnd && regionOverride.has_value()));
+	// 手动选择捕获源时用户已明确选定窗口，不再因最大化/全屏拒绝；窗口模式的限制由核心单独判断
+	options.IsAllowScalingMaximized(profile.IsAllowScalingMaximized() || (hWnd && regionOverride.has_value()) || _isManualCaptureActive);
 	options.IsSimulateExclusiveFullscreen(hWnd && profile.IsSimulateExclusiveFullscreen());
 	options.duplicateFrameDetectionMode = profile.duplicateFrameDetectionMode;
 	options.developerDynamicStatsAvailable = settings.IsStatisticsForDynamicDetectionEnabled();

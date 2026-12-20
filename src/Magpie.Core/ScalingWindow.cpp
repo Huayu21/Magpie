@@ -321,8 +321,11 @@ ScalingError ScalingWindow::_StartImpl(HWND hwndSrc, bool& rendererInitializatio
 
 	if (_srcTracker.IsZoomed()) {
 		if (_options.IsWindowedMode()) {
-			Logger::Get().Info("已最大化的窗口不支持窗口模式缩放");
-			return ScalingError::BannedInWindowedMode;
+			// slim: 无边框全屏窗口允许窗口模式缩放（覆盖层与游戏画面等大）
+			if (!_srcTracker.IsBorderlessFullscreen()) {
+				Logger::Get().Info("已最大化的窗口不支持窗口模式缩放");
+				return ScalingError::BannedInWindowedMode;
+			}
 		} else if (!_options.RealIsAllowScalingMaximized()) {
 			Logger::Get().Info("源窗口已最大化");
 			return ScalingError::Maximized;

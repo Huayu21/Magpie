@@ -342,7 +342,8 @@ std::vector<CaptureSourceRow> GetCaptureWindows() {
 	std::vector<HWND> windows;
 	EnumWindows([](HWND window, LPARAM data) -> BOOL {
 		const LONG_PTR style = GetWindowLongPtrW(window, GWL_EXSTYLE);
-		if (IsWindowVisible(window) && !IsIconic(window) &&
+		// 最小化的窗口也列出（如失去焦点会自动最小化的游戏），选择时再还原
+		if (IsWindowVisible(window) &&
 			!(style & (WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE))) {
 			reinterpret_cast<std::vector<HWND>*>(data)->push_back(window);
 		}

@@ -90,6 +90,7 @@ ScalingError SrcTracker::Set(HWND hWnd, const ScalingOptions& options, bool& isI
 	// Initialized from the validated capture/root identity after Prepare.
 	_isSessionForeground = false;
 	_isSourceForeground = false;
+	_isBorderlessFullscreen = false;
 	_isMoving = IsWindowMoving(_hWnd);
 
 	if (!GetWindowRect(hWnd, &_windowRect)) {
@@ -110,63 +111,57 @@ ScalingError SrcTracker::Set(HWND hWnd, const ScalingOptions& options, bool& isI
 		return ScalingError::SourceWindowGeometryFailed;
 	}
 
-	// Reject fullscreen sources before cropping, creating scaling windows or
-	// initializing capture/GPU resources. Borderless fullscreen need not carry
-	// the maximized flag, and its window kind varies between applications.
-	if (options.IsWindowedMode() || !options.RealIsAllowScalingMaximized()) {
-		MONITORINFO monitorInfo{ .cbSize = sizeof(monitorInfo) };
-		if (!GetMonitorInfoW(hMon, &monitorInfo)) {
-			Logger::Get().Win32Error("Read source monitor bounds before scaling failed");
-			return ScalingError::DisplayLayoutFailed;
-		}
-		if (SourceWindowCoversMonitor(_windowFrameRect, clientRect, monitorInfo.rcMonitor)) {
+	// 计算源窗口覆盖的区域和框架类型。全屏/最大化检查放在裁剪、创建缩放窗口或初始化
+	// 捕获/GPU 资源之前。Borderless fullscreen 不一定带有最大化标志，窗口类型也因应用而异。
+	MONITORINFO monitorInfo{ .cbSize = sizeof(monitorInfo) };
+	if (!GetMonitorInfoW(hMon, &monitorInfo)) {
+		Logger::Get().Win32Error("Read source monitor bounds before scaling failed");
+		return ScalingError::DisplayLayoutFailed;
+	}
+	const bool coversMonitor = SourceWindowCoversMonitor(_windowFrameRect, clientRect, monitorInfo.rcMonitor);
+
+	// 计算窗口样式
+	const SourceWindowFrameInfo frameInfo = ClassifySourceWindowFrame(hWnd, _windowRect, clientRect);
+	const bool hasCustomNonclient = frameInfo.hasCustomNonclient;
+	switch (frameInfo.kind) {
+	case SourceWindowFrameKind::Native:
+		_windowKind = SrcWindowKind::Native;
+		break;
+	case SourceWindowFrameKind::NoTitleBar:
+		_windowKind = SrcWindowKind::NoTitleBar;
+		break;
+	case SourceWindowFrameKind::NoBorder:
+		_windowKind = SrcWindowKind::NoBorder;
+		break;
+	case SourceWindowFrameKind::NoNativeFrame:
+		_windowKind = SrcWindowKind::NoNativeFrame;
+		break;
+	case SourceWindowFrameKind::OnlyThickFrame:
+		_windowKind = SrcWindowKind::OnlyThickFrame;
+		break;
+	default:
+		_windowKind = SrcWindowKind::Native;
+		break;
+	}
+
+	// slim: 无边框全屏（窗口全屏游戏）允许窗口模式缩放：输出窗口与游戏画面 1:1 等大，
+	// 切屏时由窗口协调逻辑自动让位给其他应用，切回后补帧立即继续。
+	_isBorderlessFullscreen = coversMonitor && IsBorderlessFrameKind(frameInfo.kind);
+	if (coversMonitor) {
+		const bool allowedBorderlessWindowed = options.IsWindowedMode() && _isBorderlessFullscreen;
+		if (!allowedBorderlessWindowed && (options.IsWindowedMode() || !options.RealIsAllowScalingMaximized())) {
 			Logger::Get().Info(fmt::format(
-				"Scaling preflight: fullscreen source; switch the source application to a window. "
+				"Scaling preflight: fullscreen source (kind={}, borderlessFullscreen={}); "
 				"frame=({},{},{},{}) client=({},{},{},{}) monitor=({},{},{},{})",
+				int(frameInfo.kind), _isBorderlessFullscreen,
 				_windowFrameRect.left, _windowFrameRect.top, _windowFrameRect.right, _windowFrameRect.bottom,
 				clientRect.left, clientRect.top, clientRect.right, clientRect.bottom,
 				monitorInfo.rcMonitor.left, monitorInfo.rcMonitor.top,
 				monitorInfo.rcMonitor.right, monitorInfo.rcMonitor.bottom));
 			return options.IsWindowedMode() ? ScalingError::BannedInWindowedMode : ScalingError::Maximized;
 		}
-	}
-
-	// 计算窗口样式
-	BOOL hasBorder = TRUE;
-	bool hasCustomNonclient = false;
-	hr = DwmGetWindowAttribute(hWnd, DWMWA_NCRENDERING_ENABLED, &hasBorder, sizeof(hasBorder));
-	if (FAILED(hr) || !hasBorder) {
-		// 无原生框架要么是因为无 WS_CAPTION 和 WS_THICKFRAME 样式，要么禁用了原生窗口框架
-		// 以自绘标题栏和边框。
-		_windowKind = SrcWindowKind::NoNativeFrame;
-		hasCustomNonclient = GetWindowStyle(hWnd) & (WS_CAPTION | WS_THICKFRAME);
-	} else {
-		// 最大化窗口的上边框很可能存在非客户区，这使得 NoTitleBar 类型的窗口最大化时会被归类到 Native。
-		// 技术上说这很合理，上边框处的非客户区当然可以视为标题栏，对后续计算也没有影响。
-		if (_windowRect.top == clientRect.top) {
-			if (_windowRect.left != clientRect.left && _windowRect.right != clientRect.right && _windowRect.bottom != clientRect.bottom) {
-				// 如果左右下三边均存在边框，那么应视为存在上边框:
-				// * Win10 中窗口很可能绘制了假的上边框，这是很常见的创建无边框窗口的方法
-				// * Win11 中 DWM 会将上边框绘制到客户区
-				_windowKind = SrcWindowKind::NoTitleBar;
-			} else {
-				// 一个窗口要么有边框，要么没有。只要左右下三边中有一条边没有边框，我们就将它视为无边框窗口。
-				// 
-				// FIXME: 有的窗口（如微信）通过 WM_NCCALCSIZE 移除边框，但不使用 DwmExtendFrameIntoClientArea
-				// 还原阴影，这种窗口实际上是 NoNativeFrame 类型。遗憾的是没有办法获知窗口是否调用了
-				// DwmExtendFrameIntoClientArea，因此我们假设所有使用 WM_NCCALCSIZE 移除边框的窗口都有阴影，
-				// 一方面有阴影的情况更多，比如基于 electron 的窗口，另一方面如果假设没有阴影会使得 Win11 中
-				// 不能正确裁剪边框导致黑边，而如果假设有阴影，猜错的后果相对较轻。
-				_windowKind = SrcWindowKind::NoBorder;
-			}
-		} else {
-			const DWORD windowStyle = GetWindowStyle(hWnd);
-			if (!(windowStyle & WS_CAPTION) && (windowStyle & WS_THICKFRAME)) {
-				// 若无 WS_CAPTION 样式则系统边框仍存在但上边框较粗
-				_windowKind = SrcWindowKind::OnlyThickFrame;
-			} else {
-				_windowKind = SrcWindowKind::Native;
-			}
+		if (allowedBorderlessWindowed) {
+			Logger::Get().Info("Scaling preflight: borderless fullscreen source accepted for windowed mode");
 		}
 	}
 
