@@ -29,6 +29,28 @@ jobs:
         path: ~/.conan2/p
         key: Conan-${{ env.CONAN_VERSION }}-${{ hashFiles('src/**/conanfile.py', 'src/**/conanfile.txt', 'src/_ConanDeps/*.profile', 'conan-locks/*.lock') }}-MSVC-x64
 
+    # ConanCenter's kuba-zip/0.3.2 recipe pins a sha256 for GitHub's v0.3.2 archive
+    # that no longer matches the tarball GitHub serves. Pull the recipe into the local
+    # cache, rewrite its checksum to the tarball's current hash, then build.
+    - name: Patch Conan recipe (kuba-zip source checksum)
+      shell: pwsh
+      run: |
+        conan download "kuba-zip/0.3.2" -r=conancenter --only-recipe
+        $cache = Join-Path (conan config home) "p"
+        $dataFile = Get-ChildItem $cache -Directory -Filter "kuba-*" |
+          ForEach-Object { Join-Path $_.FullName "e\conandata.yml" } |
+          Where-Object { Test-Path $_ } | Select-Object -First 1
+        if (-not $dataFile) { throw "kuba-zip recipe not found in Conan cache" }
+        $url = "https://github.com/kuba--/zip/archive/v0.3.2.tar.gz"
+        $tar = Join-Path $env:RUNNER_TEMP "kuba-zip-0.3.2.tar.gz"
+        Invoke-WebRequest -Uri $url -OutFile $tar
+        $sha = (Get-FileHash $tar -Algorithm SHA256).Hash.ToLower()
+        $text = Get-Content $dataFile -Raw
+        $text = [regex]::Replace($text, '("0\.3\.2":\s*url:\s*"[^"]+"\s*sha256:\s*")[0-9a-fA-F]{64}(")', '${1}' + $sha + '${2}')
+        if ($text -notmatch $sha) { throw "failed to patch kuba-zip checksum" }
+        Set-Content -Path $dataFile -Value $text -Encoding utf8NoBOM -NoNewline
+        Write-Host "kuba-zip/0.3.2 sha256 -> $sha"
+
     - name: Build
       run: python scripts/publish.py --compiler=MSVC --platform=x64
 
