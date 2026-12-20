@@ -5,13 +5,14 @@ on:
     paths: [ '.github/workflows/build.yml', 'Magpie.slnx', '*.props', 'README*.md', 'version.json', 'scripts/**', 'src/**', 'tests/**', 'docs/**', 'presets/**', 'conan-locks/**' ]
   pull_request:
     paths: [ '.github/workflows/build.yml', 'Magpie.slnx', '*.props', 'README*.md', 'version.json', 'scripts/**', 'src/**', 'tests/**', 'docs/**', 'presets/**', 'conan-locks/**' ]
+  workflow_dispatch:
 
 env:
   CONAN_VERSION: '2.30.0'
 
 jobs:
   checks:
-    runs-on: windows-2025-vs2026
+    runs-on: windows-2025
     steps:
     - uses: actions/checkout@v7
 
@@ -33,12 +34,7 @@ jobs:
 
   build:
     needs: checks
-    runs-on: windows-2025-vs2026
-    strategy:
-      matrix:
-        compiler: ["MSVC", "ClangCL"]
-        platform: ["x64", "ARM64"]
-
+    runs-on: windows-2025
     steps:
     - uses: actions/checkout@v7
 
@@ -53,15 +49,10 @@ jobs:
       uses: actions/cache@v6
       with:
         path: ~/.conan2/p
-        key: Conan-${{ env.CONAN_VERSION }}-${{ hashFiles('src/**/conanfile.py', 'src/**/conanfile.txt', 'src/_ConanDeps/*.profile', 'conan-locks/*.lock') }}-${{ matrix.compiler }}-${{ matrix.platform }}
+        key: Conan-${{ env.CONAN_VERSION }}-${{ hashFiles('src/**/conanfile.py', 'src/**/conanfile.txt', 'src/_ConanDeps/*.profile', 'conan-locks/*.lock') }}-MSVC-x64
 
     - name: Build
-      if: github.ref != 'refs/heads/dev' && github.ref != 'refs/heads/main'
-      run: python scripts/publish.py --compiler=${{ matrix.compiler }} --platform=${{ matrix.platform }}
-
-    - name: Build and sign
-      if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'
-      run: python scripts/publish.py --compiler=${{ matrix.compiler }} --platform=${{ matrix.platform }} --pfx-path=certs\Magpie.pfx --pfx-password="${{ secrets.MAGPIE_PFX_PASSWORD }}"
+      run: python scripts/publish.py --compiler=MSVC --platform=x64
 
     - name: Save hash
       id: hash
@@ -69,6 +60,6 @@ jobs:
 
     - name: Store build
       uses: actions/upload-artifact@v7
-      with: 
-          name: Magpie-dev-${{ steps.hash.outputs.sha_short }}-${{ matrix.compiler }}-${{ matrix.platform }}
-          path: ./publish/${{ matrix.platform }}
+      with:
+        name: Magpie-slim-${{ steps.hash.outputs.sha_short }}-MSVC-x64
+        path: ./publish/x64
