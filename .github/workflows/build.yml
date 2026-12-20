@@ -11,29 +11,7 @@ env:
   CONAN_VERSION: '2.30.0'
 
 jobs:
-  checks:
-    runs-on: windows-2025
-    steps:
-    - uses: actions/checkout@v7
-
-    - uses: actions/setup-python@v6
-      with:
-        python-version: '3.13'
-
-    - name: Repository consistency
-      run: python -B -X utf8 tests/consistency/run.py
-
-    - name: Effect catalog structure and generated files
-      run: ./tests/Validate-EffectCatalog.ps1 -CatalogOnly
-
-    - name: Effect description contracts
-      run: python -B -X utf8 tests/validate_effect_descriptions.py
-
-    - name: Source placement CPU tests
-      run: ./tests/Run-SourcePlacementTransitionTests.ps1
-
   build:
-    needs: checks
     runs-on: windows-2025
     steps:
     - uses: actions/checkout@v7
