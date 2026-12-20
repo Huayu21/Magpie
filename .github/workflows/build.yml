@@ -56,8 +56,63 @@ jobs:
         Set-Content -Path $dataFile -Value $text -Encoding utf8NoBOM -NoNewline
         Write-Host "kuba-zip/0.3.2 sha256 -> $sha"
 
+    - name: Restore frame-generation SDKs
+      uses: actions/cache@v6
+      with:
+        path: ${{ runner.temp }}/framegen-sdks
+        key: FrameGenSdks-v1-${{ hashFiles('scripts/Fetch-FrameGenSdks.ps1', 'scripts/Fetch-DlssgSm86.ps1', 'scripts/DlssgSm86Package.ps1', 'scripts/Fetch-NvapiHeaders.ps1', 'src/Shared/DlssgSm86Package.h') }}
+
+    - name: Fetch frame-generation SDKs
+      shell: pwsh
+      run: ./scripts/Fetch-FrameGenSdks.ps1 -OutputDirectory "$env:RUNNER_TEMP/framegen-sdks"
+
+    - name: Configure frame-generation backends
+      shell: pwsh
+      run: |
+        $deps = Join-Path $env:RUNNER_TEMP 'framegen-sdks'
+        $props = @"
+        <?xml version="1.0" encoding="utf-8"?>
+        <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+          <PropertyGroup>
+            <EnableDLSSFrameGeneration>true</EnableDLSSFrameGeneration>
+            <EnableFSR3FrameGeneration>true</EnableFSR3FrameGeneration>
+            <EnableXeSSFrameGeneration>true</EnableXeSSFrameGeneration>
+            <DLSSSdkDir>$deps\dlss-sdk</DLSSSdkDir>
+            <FSR3SdkDir>$deps\fx-sdk</FSR3SdkDir>
+            <XeSSSdkDir>$deps\xess-sdk</XeSSSdkDir>
+            <NvapiSdkDir>$deps\nvapi-sdk</NvapiSdkDir>
+            <DlssgSm86RuntimeDir>$deps\dlssg-sm86</DlssgSm86RuntimeDir>
+          </PropertyGroup>
+        </Project>
+        "@
+        Set-Content -LiteralPath src/BuildOptions.props.user -Value $props -Encoding utf8NoBOM
+        Get-Content -LiteralPath src/BuildOptions.props.user
+
     - name: Build
       run: python scripts/publish.py --compiler=MSVC --platform=x64
+
+    - name: Verify frame-generation payload
+      shell: pwsh
+      run: |
+        ./scripts/Test-FSR3FGPackage.ps1 -PackageDirectory ./publish/x64
+        ./scripts/Test-DlssgSm86Package.ps1 -PackageDirectory ./publish/x64
+        $expected = [ordered]@{
+          'libxess.dll' = $null
+          'libxess_fg.dll' = 'EC5E0C65E075570C6EDE72618BB666D0BE0C2E10B2EA9762C0FE8CB8E375AB27'
+          'libxell.dll' = $null
+          'INTEL-XESS-LICENSE.txt' = $null
+          'INTEL-XESS-THIRD-PARTY.txt' = $null
+          'NVIDIA-DLSS-LICENSE.txt' = $null
+          'NVIDIA-NVAPI-LICENSE.txt' = $null
+        }
+        foreach ($entry in $expected.GetEnumerator()) {
+          $path = Join-Path './publish/x64' $entry.Key
+          if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "missing $($entry.Key)" }
+          if ($entry.Value -and (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $entry.Value) {
+            throw "checksum mismatch: $($entry.Key)"
+          }
+        }
+        Write-Host 'Frame-generation payload verified.'
 
     - name: Save hash
       id: hash
