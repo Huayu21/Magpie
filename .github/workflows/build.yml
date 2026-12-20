@@ -45,9 +45,14 @@ jobs:
         $tar = Join-Path $env:RUNNER_TEMP "kuba-zip-0.3.2.tar.gz"
         Invoke-WebRequest -Uri $url -OutFile $tar
         $sha = (Get-FileHash $tar -Algorithm SHA256).Hash.ToLower()
+        $old = "0c33740aec7a3913bca07df360420c19cac5e794e0f602f14f798cb2e6f710e5"
         $text = Get-Content $dataFile -Raw
-        $text = [regex]::Replace($text, '("0\.3\.2":\s*url:\s*"[^"]+"\s*sha256:\s*")[0-9a-fA-F]{64}(")', '${1}' + $sha + '${2}')
-        if ($text -notmatch $sha) { throw "failed to patch kuba-zip checksum" }
+        $text = $text.Replace($old, $sha)
+        if ($text -notmatch $sha) {
+          Write-Host "recipe file: $dataFile"
+          Write-Host $text.Substring(0, [Math]::Min(600, $text.Length))
+          throw "failed to patch kuba-zip checksum"
+        }
         Set-Content -Path $dataFile -Value $text -Encoding utf8NoBOM -NoNewline
         Write-Host "kuba-zip/0.3.2 sha256 -> $sha"
 
