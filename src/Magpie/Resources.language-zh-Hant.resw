@@ -3810,32 +3810,17 @@
   <data name="Home_CaptureSource_SameDisplayTag" xml:space="preserve">
     <value>原螢幕覆蓋</value>
   </data>
-  <data name="ScalingMode_Default_VideoUpscaling" xml:space="preserve">
-    <value>影片超解析度（通用）</value>
-  </data>
-  <data name="ScalingMode_Default_Video2DNvidia" xml:space="preserve">
-    <value>影片 / 2D / Gal 超解析度（RTX 20–50）</value>
-  </data>
-  <data name="ScalingMode_Default_2DGames" xml:space="preserve">
-    <value>2D 遊戲 / GalGame（通用）</value>
-  </data>
-  <data name="ScalingMode_Default_AnimeDebandDenoise" xml:space="preserve">
-    <value>動畫去色帶降噪（通用）</value>
+  <data name="ScalingMode_Default_FrameGenDLSS" xml:space="preserve">
+    <value>補幀 · DLSS（RTX 40–50）</value>
   </data>
   <data name="ScalingMode_Default_FrameGenXeSS" xml:space="preserve">
     <value>補幀 · XeSS（通用）</value>
   </data>
-  <data name="ScalingMode_Default_FrameGenVFG" xml:space="preserve">
-    <value>補幀 · VFG（RTX 40–50）</value>
+  <data name="ScalingMode_Default_FrameGenFSR3" xml:space="preserve">
+    <value>補幀 · FSR3（通用）</value>
   </data>
-  <data name="ScalingMode_Default_DLSS5" xml:space="preserve">
-    <value>3D 遊戲 / 動畫 · DLSS 5（RTX 20–50，推薦 40/50）</value>
-  </data>
-  <data name="ScalingMode_Default_RetroCRT" xml:space="preserve">
-    <value>復古 CRT（通用）</value>
-  </data>
-  <data name="ScalingMode_Default_OKLab" xml:space="preserve">
-    <value>OKLab 即時調色（通用）</value>
+  <data name="ScalingMode_Default_Bicubic" xml:space="preserve">
+    <value>Bicubic 縮放（無補幀）</value>
   </data>
   <data name="Profile_General_ScalingMode_Empty" xml:space="preserve">
     <value>目前效果組內尚無效果器</value>

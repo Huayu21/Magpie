@@ -92,13 +92,15 @@ def remove_file(file):
 for file in glob.glob("*.lib"):
     remove_file(file)
 
-# The v0.5.7 effect identifier is DLSS\DLSS_SR. Rebuilds into an existing
-# output directory must not retain the removed v0.5.6 main-effect file.
-remove_file(os.path.join("effects", "DLSS", "DLSS_ZeroMV.hlsl"))
-if args.platform == "x64" and not os.path.isfile(
-    os.path.join("effects", "DLSS", "DLSS_SR.hlsl")
+# The slim build ships only the frame-generation effects and the basic scalers.
+for required in (
+    os.path.join("effects", "DLSSFG", "DLSS_FrameGeneration.hlsl"),
+    os.path.join("effects", "XeSSFG", "XeSS_FrameGeneration.hlsl"),
+    os.path.join("effects", "FSR3FG", "FSR3_FrameGeneration.hlsl"),
+    os.path.join("effects", "Bicubic.hlsl"),
 ):
-    raise Exception("缺少 DLSS_SR 效果文件")
+    if not os.path.isfile(required):
+        raise Exception("缺少效果文件: " + required)
 
 print("清理完毕", flush=True)
 

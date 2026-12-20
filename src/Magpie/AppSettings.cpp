@@ -1706,89 +1706,36 @@ void AppSettings::SetLastWindowCaptureWindowed(bool windowed) noexcept {
 }
 
 void AppSettings::_SetDefaultScalingModes() noexcept {
-	_scalingModes.resize(9);
+	_scalingModes.resize(4);
 
-	// 0. Video Upscaling (Universal)
+	// 0. Frame Gen · DLSS (RTX 40-50)
 	{
 		auto& mode = _scalingModes[0];
-		mode.name = LoadDefaultScalingModeName(L"ScalingMode_Default_VideoUpscaling", L"Video Upscaling (Universal)");
-		mode.effects.resize(3);
-		mode.effects[0].name = L"FSRCNNX\\FSRCNNX";
-		mode.effects[1].name = L"Lanczos";
-		mode.effects[1].scalingType = ::Magpie::ScalingType::Fit;
-		mode.effects[2].name = L"Sharpen\\AdaptiveSharpen";
-		mode.effects[2].parameters[L"curveHeight"] = 0.55f;
+		mode.name = LoadDefaultScalingModeName(L"ScalingMode_Default_FrameGenDLSS", L"Frame Gen · DLSS (RTX 40\u201350)");
+		mode.effects.emplace_back().name = L"DLSSFG\\DLSS_FrameGeneration";
 	}
-	// 1. Video / 2D Upscaling (RTX 20-50)
+	// 1. Frame Gen · XeSS (Universal)
 	{
 		auto& mode = _scalingModes[1];
-		mode.name = LoadDefaultScalingModeName(L"ScalingMode_Default_Video2DNvidia", L"Video / 2D / Gal Upscaling (RTX 20\u201350)");
-		auto& vsr = mode.effects.emplace_back();
-		vsr.name = L"RTXVideo\\RTXVideo_VSR";
-		vsr.parameters[L"category"] = 0.0f;
-		vsr.parameters[L"strength"] = 2.0f;
-		vsr.scalingType = ::Magpie::ScalingType::Fit;
-	}
-	// 2. 2D Games / GalGame (Universal)
-	{
-		auto& mode = _scalingModes[2];
-		mode.name = LoadDefaultScalingModeName(L"ScalingMode_Default_2DGames", L"2D Games / GalGame (Universal)");
-		mode.effects.resize(2);
-		mode.effects[0].name = L"CuNNy2\\CuNNy-4x16-NVL";
-		mode.effects[1].name = L"Lanczos";
-		mode.effects[1].scalingType = ::Magpie::ScalingType::Fit;
-	}
-	// 3. Anime Deband & Denoise (Universal)
-	{
-		auto& mode = _scalingModes[3];
-		mode.name = LoadDefaultScalingModeName(L"ScalingMode_Default_AnimeDebandDenoise", L"Anime Deband & Denoise (Universal)");
-		mode.effects.resize(4);
-		mode.effects[0].name = L"Deband";
-		mode.effects[1].name = L"Anime4K\\Anime4K_Restore_VL";
-		mode.effects[2].name = L"Anime4K\\Anime4K_Upscale_GAN_x2_M";
-		mode.effects[3].name = L"Lanczos";
-		mode.effects[3].scalingType = ::Magpie::ScalingType::Fit;
-	}
-	// 4. Frame Gen · XeSS (Universal)
-	{
-		auto& mode = _scalingModes[4];
 		mode.name = LoadDefaultScalingModeName(L"ScalingMode_Default_FrameGenXeSS", L"Frame Gen · XeSS (Universal)");
 		mode.effects.emplace_back().name = L"XeSSFG\\XeSS_FrameGeneration";
 	}
-	// 5. Frame Gen · VFG (RTX 40-50)
+	// 2. Frame Gen · FSR3 (Universal)
 	{
-		auto& mode = _scalingModes[5];
-		mode.name = LoadDefaultScalingModeName(L"ScalingMode_Default_FrameGenVFG", L"Frame Gen · VFG (RTX 40\u201350)");
-		auto& vfg = mode.effects.emplace_back();
-		vfg.name = L"NvidiaVFX\\VFG";
-		vfg.parameters[L"multiplier"] = 2.0f;
-		vfg.parameters[L"model"] = 1.0f;
-		vfg.parameters[L"automaticShotDetection"] = 1.0f;
+		auto& mode = _scalingModes[2];
+		mode.name = LoadDefaultScalingModeName(L"ScalingMode_Default_FrameGenFSR3", L"Frame Gen · FSR3 (Universal)");
+		mode.effects.emplace_back().name = L"FSR3FG\\FSR3_FrameGeneration";
 	}
-	// 6. 3D / Anime · DLSS 5 (RTX 20-50, 40/50 rec.)
+	// 3. Bicubic (Universal, no frame generation)
 	{
-		auto& mode = _scalingModes[6];
-		mode.name = LoadDefaultScalingModeName(L"ScalingMode_Default_DLSS5", L"3D / Anime · DLSS 5 (RTX 20\u201350, 40/50 rec.)");
-		auto& dlssNr = mode.effects.emplace_back();
-		dlssNr.name = L"DLSSNR\\DLSSNR_AI_Filter";
-		ApplyDLSSNRDefaultParameters(dlssNr.parameters);
-	}
-	// 7. Retro CRT (Universal)
-	{
-		auto& mode = _scalingModes[7];
-		mode.name = LoadDefaultScalingModeName(L"ScalingMode_Default_RetroCRT", L"Retro CRT (Universal)");
-		auto& crt = mode.effects.emplace_back();
-		crt.name = L"CRT\\CRT_Lottes";
-		crt.scalingType = ::Magpie::ScalingType::Fit;
-	}
-	// 8. OKLab Color Adjustment (Universal)
-	{
-		auto& mode = _scalingModes[8];
-		mode.name = LoadDefaultScalingModeName(L"ScalingMode_Default_OKLab", L"OKLab Color Adjustment (Universal)");
-		mode.effects.emplace_back().name = L"OKLabImageAdjustment";
+		auto& mode = _scalingModes[3];
+		mode.name = LoadDefaultScalingModeName(L"ScalingMode_Default_Bicubic", L"Bicubic Scaling (Universal)");
+		auto& bicubic = mode.effects.emplace_back();
+		bicubic.name = L"Bicubic";
+		bicubic.scalingType = ::Magpie::ScalingType::Fit;
 	}
 
-	// 全局缩放模式默认为第 0 项（通用视频超分，所有显卡可用）
+	// 全局缩放模式默认为第 0 项（DLSS 补帧）
 	_defaultProfile.scalingMode = 0;
 }
 

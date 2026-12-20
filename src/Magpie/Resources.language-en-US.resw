@@ -3871,32 +3871,17 @@ Saved {0}, but {1} could not be saved. Open details to inspect why.</value></dat
   <data name="Home_CaptureSource_SameDisplayTag" xml:space="preserve">
     <value>Same display</value>
   </data>
-  <data name="ScalingMode_Default_VideoUpscaling" xml:space="preserve">
-    <value>Video Upscaling (Universal)</value>
-  </data>
-  <data name="ScalingMode_Default_Video2DNvidia" xml:space="preserve">
-    <value>Video / 2D / Gal Upscaling (RTX 20–50)</value>
-  </data>
-  <data name="ScalingMode_Default_2DGames" xml:space="preserve">
-    <value>2D Games / GalGame (Universal)</value>
-  </data>
-  <data name="ScalingMode_Default_AnimeDebandDenoise" xml:space="preserve">
-    <value>Anime Deband &amp; Denoise (Universal)</value>
+  <data name="ScalingMode_Default_FrameGenDLSS" xml:space="preserve">
+    <value>Frame Gen · DLSS (RTX 40–50)</value>
   </data>
   <data name="ScalingMode_Default_FrameGenXeSS" xml:space="preserve">
     <value>Frame Gen · XeSS (Universal)</value>
   </data>
-  <data name="ScalingMode_Default_FrameGenVFG" xml:space="preserve">
-    <value>Frame Gen · VFG (RTX 40–50)</value>
+  <data name="ScalingMode_Default_FrameGenFSR3" xml:space="preserve">
+    <value>Frame Gen · FSR3 (Universal)</value>
   </data>
-  <data name="ScalingMode_Default_DLSS5" xml:space="preserve">
-    <value>3D / Anime · DLSS 5 (RTX 20–50, 40/50 rec.)</value>
-  </data>
-  <data name="ScalingMode_Default_RetroCRT" xml:space="preserve">
-    <value>Retro CRT (Universal)</value>
-  </data>
-  <data name="ScalingMode_Default_OKLab" xml:space="preserve">
-    <value>OKLab Color Adjustment (Universal)</value>
+  <data name="ScalingMode_Default_Bicubic" xml:space="preserve">
+    <value>Bicubic Scaling (No Frame Gen)</value>
   </data>
   <data name="Profile_General_ScalingMode_Empty" xml:space="preserve">
     <value>No effects in this group</value>
