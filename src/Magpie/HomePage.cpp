@@ -491,10 +491,6 @@ void HomePage::_UpdateCaptureSourceCard() {
 	const auto& service = ScalingService::Get();
 	const auto info = service.ManualCaptureInfo();
 	const bool busy = service.IsScaling();
-	const bool pickerActive = RegionPickerService::Get().IsActive();
-	if (auto regionBtn = RegionPickButton()) {
-		regionBtn.IsEnabled(!busy && !info.active && !pickerActive);
-	}
 	if (info.stopping) {
 		CaptureSourceButton().Content(box_value(loader.GetString(L"Home_CaptureSource_Stopping")));
 		CaptureSourceButton().IsEnabled(false);

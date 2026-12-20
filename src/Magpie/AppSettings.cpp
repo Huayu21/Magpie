@@ -1466,10 +1466,11 @@ bool AppSettings::_LoadProfile(
 	JsonHelper::ReadString(profileObj, "preferredMonitorName", profile.preferredMonitorName, true);
 
 	{
-		uint32_t factor = (uint32_t)InitialWindowedScaleFactor::Auto;
+		// slim: 缺失或非法值回退到 1x，避免窗口模式自动放大
+		uint32_t factor = (uint32_t)InitialWindowedScaleFactor::x1;
 		JsonHelper::ReadUInt(profileObj, "initialWindowedScaleFactor", factor);
 		if (factor >= (uint32_t)InitialWindowedScaleFactor::COUNT) {
-			factor = (uint32_t)InitialWindowedScaleFactor::Auto;
+			factor = (uint32_t)InitialWindowedScaleFactor::x1;
 		}
 		profile.initialWindowedScaleFactor = (InitialWindowedScaleFactor)factor;
 	}

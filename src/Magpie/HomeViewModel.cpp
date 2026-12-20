@@ -22,8 +22,6 @@ namespace winrt::Magpie::implementation {
 
 HomeViewModel::HomeViewModel() {
 	_issueChangedRevoker = ErrorService::Get().Changed(auto_revoke, [this] {
-		RaisePropertyChanged(L"ShowDlssNrStatus");
-		RaisePropertyChanged(L"DlssNrStatusSummary");
 		RaisePropertyChanged(L"ShowRecentIssue");
 		RaisePropertyChanged(L"RecentIssueSummary");
 		RaisePropertyChanged(L"RecentIssueSeverity");
@@ -50,19 +48,6 @@ HomeViewModel::HomeViewModel() {
 			}
 		}
 	);
-}
-
-bool HomeViewModel::ShowDlssNrStatus() const { return !ErrorService::Get().DlssNrSummary().empty(); }
-hstring HomeViewModel::DlssNrStatusSummary() const { return hstring(ErrorService::Get().DlssNrSummary()); }
-void HomeViewModel::OpenDlssNrEffects() {
-	if (const auto root = App::Get().RootPage()) {
-		auto context = ErrorService::Get().DlssNrContext();
-		if (const auto session = ErrorService::Get().DlssNrSession()) {
-			const auto snapshot = session->Read();
-			for (uint32_t i = 0; i < snapshot.effects.size(); ++i) if (snapshot.effects[i].Failed()) { context.effectIndex = i; break; }
-		}
-		root->NavigateToIssueEffects(context);
-	}
 }
 
 bool HomeViewModel::ShowRecentIssue() const noexcept {

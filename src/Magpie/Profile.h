@@ -144,7 +144,8 @@ struct Profile {
 	std::shared_ptr<const uint8_t> runtimeIdentity = std::make_shared<const uint8_t>(uint8_t{0});
 	AutoScale autoScale = AutoScale::Disabled;
 
-	InitialWindowedScaleFactor initialWindowedScaleFactor = InitialWindowedScaleFactor::Auto;
+	// slim: 窗口模式默认 1x（逐像素、不自动放大），只做补帧不做缩放
+	InitialWindowedScaleFactor initialWindowedScaleFactor = InitialWindowedScaleFactor::x1;
 	float customInitialWindowedScaleFactor = 1.25f;
 
 	CursorScaling cursorScaling = CursorScaling::NoScaling;

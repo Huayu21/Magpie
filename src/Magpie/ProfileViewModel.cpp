@@ -1097,21 +1097,11 @@ bool ProfileViewModel::_ShowRtssSyncedRate() const noexcept { return IsRtssManag
 bool ProfileViewModel::IsRtssSyncAvailable() const noexcept { return _data->frameRefresh.contentMode != ContentFrameRateMode::Source; }
 
 namespace {
+// slim: 只保留仍然随包分发的补帧效果
 constexpr std::wstring_view HEAVY_GPU_EFFECTS[] = {
 	L"DLSSFG\\DLSS_FrameGeneration",
 	L"FSR3FG\\FSR3_FrameGeneration",
-	L"XeSSFG\\XeSS_FrameGeneration",
-	L"NvidiaVFX\\VFG",
-	L"DLSSNR\\DLSSNR_AI_Filter",
-	L"DLSS\\DLSS_SR",
-	L"FSR2\\FSR2_SR",
-	L"FSR3\\FSR3_SR",
-	L"FSR4\\FSR4_SR",
-	L"XeSS\\XeSS_SR",
-	L"NvidiaVFX\\Upscale",
-	L"RTXVideo\\RTXVideo_VSR",
-	L"RTXVideo\\RTXVideo_Denoise",
-	L"RTXVideo\\RTXVideo_HDR"
+	L"XeSSFG\\XeSS_FrameGeneration"
 };
 
 bool HasHeavyGpuEffects(const ::Magpie::ScalingMode& mode) noexcept {

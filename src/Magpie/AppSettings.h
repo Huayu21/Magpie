@@ -86,7 +86,8 @@ struct _AppSettingsData {
 	bool _isShowNotifyIcon = true;
 	bool _isSmoothMotionCompatibilityMode = false;
 	bool _isMainWindowMaximized = false;
-	bool _isAutoCheckForUpdates = true;
+	// slim: 默认关闭自动检查更新，避免 fork 构建提示升级到上游版本
+	bool _isAutoCheckForUpdates = false;
 	bool _isCheckForPreviewUpdates = false;
 	bool _isStatisticsForDynamicDetectionEnabled = false;
 	bool _isFP16Disabled = false;
