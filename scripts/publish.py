@@ -97,6 +97,9 @@ for required in (
     os.path.join("effects", "DLSSFG", "DLSS_FrameGeneration.hlsl"),
     os.path.join("effects", "XeSSFG", "XeSS_FrameGeneration.hlsl"),
     os.path.join("effects", "FSR3FG", "FSR3_FrameGeneration.hlsl"),
+    os.path.join("effects", "FrayxelFG", "Frayxel_FrameGeneration.hlsl"),
+    os.path.join("effects", "NvidiaVFX", "VFG.hlsl"),
+    os.path.join("effects", "NvidiaVFX", "Upscale.hlsl"),
     os.path.join("effects", "Bicubic.hlsl"),
 ):
     if not os.path.isfile(required):

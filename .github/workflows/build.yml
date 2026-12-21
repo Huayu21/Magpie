@@ -66,10 +66,21 @@ jobs:
       shell: pwsh
       run: ./scripts/Fetch-FrameGenSdks.ps1 -OutputDirectory "$env:RUNNER_TEMP/framegen-sdks"
 
+    - name: Restore NVIDIA VFX runtime
+      uses: actions/cache@v6
+      with:
+        path: ${{ runner.temp }}/vfx-sdk
+        key: NvidiaVfxSdk-v1-${{ hashFiles('scripts/Fetch-NvidiaVfxSdk.ps1', 'src/NvidiaVfxRuntime.props') }}
+
+    - name: Fetch NVIDIA VFX runtime
+      shell: pwsh
+      run: ./scripts/Fetch-NvidiaVfxSdk.ps1 -OutputDirectory "$env:RUNNER_TEMP/vfx-sdk"
+
     - name: Configure frame-generation backends
       shell: pwsh
       run: |
         $deps = Join-Path $env:RUNNER_TEMP 'framegen-sdks'
+        $vfx = Join-Path $env:RUNNER_TEMP 'vfx-sdk'
         $props = @"
         <?xml version="1.0" encoding="utf-8"?>
         <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
@@ -79,6 +90,7 @@ jobs:
             <EnableXeSSFrameGeneration>true</EnableXeSSFrameGeneration>
             <EnableNvidiaOpticalFlow>true</EnableNvidiaOpticalFlow>
             <EnableFrayxelFrameGeneration>true</EnableFrayxelFrameGeneration>
+            <EnableNvidiaVfx>true</EnableNvidiaVfx>
             <DLSSSdkDir>$deps\dlss-sdk</DLSSSdkDir>
             <FSR3SdkDir>$deps\fx-sdk</FSR3SdkDir>
             <XeSSSdkDir>$deps\xess-sdk</XeSSSdkDir>
@@ -86,12 +98,14 @@ jobs:
             <NvidiaOpticalFlowSdkDir>$deps\nvof-sdk</NvidiaOpticalFlowSdkDir>
             <FrayxelSdkDir>$deps\frayxel-sdk</FrayxelSdkDir>
             <DlssgSm86RuntimeDir>$deps\dlssg-sm86</DlssgSm86RuntimeDir>
+            <VFXSdkDir>$vfx</VFXSdkDir>
           </PropertyGroup>
         </Project>
         "@
         Set-Content -LiteralPath src/BuildOptions.props.user -Value $props -Encoding utf8NoBOM
         Get-Content -LiteralPath src/BuildOptions.props.user
         if (!(Test-Path (Join-Path $deps 'frayxel-sdk\bin\frayxel_gpu.dll') -PathType Leaf)) { throw 'Frayxel SDK payload missing' }
+        if (!(Test-Path (Join-Path $vfx 'features\nvvfxvideoframegeneration\bin\nvVFXVideoFrameGeneration.dll') -PathType Leaf)) { throw 'NVIDIA VFX runtime payload missing' }
 
     - name: Cache Rust UI build
       uses: actions/cache@v6
@@ -146,6 +160,7 @@ jobs:
       run: |
         ./scripts/Test-FSR3FGPackage.ps1 -PackageDirectory ./publish/x64
         ./scripts/Test-DlssgSm86Package.ps1 -PackageDirectory ./publish/x64
+        ./scripts/Test-NvidiaVfxPackage.ps1 -PackageDirectory ./publish/x64
         $expected = [ordered]@{
           'libxess.dll' = $null
           'libxess_fg.dll' = 'EC5E0C65E075570C6EDE72618BB666D0BE0C2E10B2EA9762C0FE8CB8E375AB27'

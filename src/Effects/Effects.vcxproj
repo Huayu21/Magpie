@@ -38,6 +38,14 @@
     <CopyFileToFolders Include="FrayxelFG\Frayxel_FrameGeneration.hlsl">
       <FileType>Document</FileType>
     </CopyFileToFolders>
+    <CopyFileToFolders Include="NvidiaVFX\Upscale.hlsl">
+      <FileType>Document</FileType>
+      <DeploymentContent>true</DeploymentContent>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="NvidiaVFX\VFG.hlsl">
+      <FileType>Document</FileType>
+      <DeploymentContent>true</DeploymentContent>
+    </CopyFileToFolders>
     <CopyFileToFolders Include="Bicubic.hlsl">
       <FileType>Document</FileType>
     </CopyFileToFolders>
