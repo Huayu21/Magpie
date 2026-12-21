@@ -29,6 +29,8 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <PreprocessorDefinitions>MAGPIE_BRIDGE_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <!-- Win32Helper.h 等来自 Magpie.Core 的 include 目录 -->
+      <AdditionalIncludeDirectories>..\Magpie.Core\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
