@@ -1,0 +1,72 @@
+name: bridge-probe
+
+# Fast feedback lane for the Magpie.Bridge DLL: compile-only check of the
+# bridge project (no link, no full core build). Surfaces C++ errors in
+# ~3 minutes instead of the ~11-minute full-solution build.
+on:
+  push:
+    paths: [ '.github/workflows/bridge-probe.yml', 'src/Magpie.Bridge/**', 'src/Shared/**', 'src/Common.Pre.props', 'src/Common.Post.props', 'src/BuildOptions.props', 'conan-locks/Magpie.Bridge.lock' ]
+  pull_request:
+    paths: [ '.github/workflows/bridge-probe.yml', 'src/Magpie.Bridge/**', 'src/Shared/**', 'src/Common.Pre.props', 'src/Common.Post.props', 'src/BuildOptions.props', 'conan-locks/Magpie.Bridge.lock' ]
+  workflow_dispatch:
+
+env:
+  CONAN_VERSION: '2.30.0'
+
+jobs:
+  probe:
+    runs-on: windows-2025
+    steps:
+    - uses: actions/checkout@v7
+
+    - uses: actions/setup-python@v6
+      with:
+        python-version: '3.13'
+
+    - name: Setup Conan
+      run: python -m pip install "conan==$env:CONAN_VERSION"
+
+    - name: Load Conan cache
+      uses: actions/cache@v6
+      with:
+        path: ~/.conan2/p
+        key: Conan-${{ env.CONAN_VERSION }}-${{ hashFiles('src/**/conanfile.py', 'src/**/conanfile.txt', 'src/_ConanDeps/*.profile', 'conan-locks/*.lock') }}-MSVC-x64
+
+    # ConanCenter's kuba-zip/0.3.2 recipe pins a stale sha256 (same patch as build.yml).
+    - name: Patch Conan recipe (kuba-zip source checksum)
+      shell: pwsh
+      run: |
+        conan download "kuba-zip/0.3.2" -r=conancenter --only-recipe
+        $cache = Join-Path (conan config home) "p"
+        $dataFile = Get-ChildItem $cache -Directory -Filter "kuba-*" |
+          ForEach-Object { Join-Path $_.FullName "e\conandata.yml" } |
+          Where-Object { Test-Path $_ } | Select-Object -First 1
+        if (-not $dataFile) { throw "kuba-zip recipe not found in Conan cache" }
+        $url = "https://github.com/kuba--/zip/archive/v0.3.2.tar.gz"
+        $tar = Join-Path $env:RUNNER_TEMP "kuba-zip-0.3.2.tar.gz"
+        Invoke-WebRequest -Uri $url -OutFile $tar
+        $sha = (Get-FileHash $tar -Algorithm SHA256).Hash.ToLower()
+        $old = "0c33740aec7a3913bca07df360420c19cac5e794e0f602f14f798cb2e6f710e5"
+        $text = Get-Content $dataFile -Raw
+        $text = $text.Replace($old, $sha)
+        if ($text -notmatch $sha) { throw "failed to patch kuba-zip checksum" }
+        Set-Content -Path $dataFile -Value $text -Encoding utf8NoBOM -NoNewline
+        Write-Host "kuba-zip/0.3.2 sha256 -> $sha"
+
+    - name: Locate MSBuild
+      shell: pwsh
+      run: |
+        $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+        $msbuild = (& $vswhere -latest -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe') | Select-Object -First 1
+        if (!$msbuild) { throw 'msbuild not found' }
+        "MSBUILD=$msbuild" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+    # Runs conan install for every conanfile under src/ (cached); produces the
+    # conandeps.props files that Magpie.Bridge.vcxproj imports.
+    - name: Install Conan dependencies
+      run: '&"$env:MSBUILD" src/_ConanDeps/_ConanDeps.vcxproj -p:Configuration=Release -p:Platform=x64 -m'
+
+    # Compile-only: no link, no ProjectReference build. WIL comes from the
+    # NuGet restore; fmt/rapidjson/spdlog includes come from conandeps.props.
+    - name: Compile bridge (syntax + headers)
+      run: '&"$env:MSBUILD" src/Magpie.Bridge/Magpie.Bridge.vcxproj -t:ClCompile -p:BuildProjectReferences=false -p:Configuration=Release -p:Platform=x64 -p:RestorePackagesConfig=true -restore -m'
