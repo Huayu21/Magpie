@@ -19,8 +19,9 @@ export component AppWindow inherits Window {
     callback open-url(string);
 
     title: "Magpie";
-    // Initial size (1000x680 DIPs) is applied by the native host; the window
-    // only advertises its minimum size here.
+    // Initial window size (1000x680 DIPs) with a minimum size for smaller screens.
+    width: 1000px;
+    height: 680px;
     min-width: 860px;
     min-height: 560px;
     background: Theme.bg;

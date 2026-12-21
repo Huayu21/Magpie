@@ -2,9 +2,9 @@ name: build
 
 on:
   push:
-    paths: [ '.github/workflows/build.yml', 'Magpie.slnx', '*.props', 'README*.md', 'version.json', 'scripts/**', 'src/**', 'tests/**', 'docs/**', 'presets/**', 'conan-locks/**' ]
+    paths: [ '.github/workflows/build.yml', 'Magpie.slnx', '*.props', 'README*.md', 'version.json', 'scripts/**', 'src/**', 'rust-ui/**', 'tests/**', 'docs/**', 'presets/**', 'conan-locks/**' ]
   pull_request:
-    paths: [ '.github/workflows/build.yml', 'Magpie.slnx', '*.props', 'README*.md', 'version.json', 'scripts/**', 'src/**', 'tests/**', 'docs/**', 'presets/**', 'conan-locks/**' ]
+    paths: [ '.github/workflows/build.yml', 'Magpie.slnx', '*.props', 'README*.md', 'version.json', 'scripts/**', 'src/**', 'rust-ui/**', 'tests/**', 'docs/**', 'presets/**', 'conan-locks/**' ]
   workflow_dispatch:
 
 env:
@@ -93,8 +93,41 @@ jobs:
         Get-Content -LiteralPath src/BuildOptions.props.user
         if (!(Test-Path (Join-Path $deps 'frayxel-sdk\bin\frayxel_gpu.dll') -PathType Leaf)) { throw 'Frayxel SDK payload missing' }
 
+    - name: Cache Rust UI build
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          rust-ui/target
+        key: RustUI-${{ hashFiles('rust-ui/Cargo.toml', 'rust-ui/build.rs', 'rust-ui/src/**', 'rust-ui/ui/**') }}
+        restore-keys: |
+          RustUI-
+
+    - name: Build Rust + Slint front-end
+      working-directory: rust-ui
+      run: |
+        rustc --version
+        cargo build --release --bin Magpie
+
     - name: Build
       run: python scripts/publish.py --compiler=MSVC --platform=x64
+
+    - name: Stage Rust + Slint front-end as Magpie.exe
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $rustExe = 'rust-ui/target/release/Magpie.exe'
+        if (!(Test-Path -LiteralPath $rustExe -PathType Leaf)) { throw 'Rust front-end output missing' }
+        $src = Get-Item -LiteralPath $rustExe
+        if ($src.Length -lt 5MB) { throw "Rust Magpie.exe is unexpectedly small: $($src.Length) bytes" }
+        Copy-Item -LiteralPath $rustExe -Destination './publish/x64/Magpie.exe' -Force
+        foreach ($legacy in @('Microsoft.UI.Xaml.dll', 'resources.pri')) {
+          $path = Join-Path './publish/x64' $legacy
+          if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force; Write-Host "removed legacy WinUI file: $legacy" }
+        }
+        $hash = (Get-FileHash -LiteralPath './publish/x64/Magpie.exe' -Algorithm SHA256).Hash
+        Write-Host "Magpie.exe staged from Rust + Slint front-end: $($src.Length) bytes sha256=$hash"
 
     - name: Verify frame-generation payload
       shell: pwsh
@@ -117,6 +150,15 @@ jobs:
             throw "checksum mismatch: $($entry.Key)"
           }
         }
+        $staged = Get-Item -LiteralPath './publish/x64/Magpie.exe'
+        $rust = Get-Item -LiteralPath 'rust-ui/target/release/Magpie.exe'
+        if ($staged.Length -ne $rust.Length) { throw 'Magpie.exe is not the Rust front-end build' }
+        $stagedHash = (Get-FileHash -LiteralPath $staged.FullName -Algorithm SHA256).Hash
+        $rustHash = (Get-FileHash -LiteralPath $rust.FullName -Algorithm SHA256).Hash
+        if ($stagedHash -ne $rustHash) { throw 'Magpie.exe hash mismatch with Rust front-end output' }
+        if (Test-Path -LiteralPath './publish/x64/Microsoft.UI.Xaml.dll') { throw 'WinUI runtime must not be packaged anymore' }
+        if (Test-Path -LiteralPath './publish/x64/resources.pri') { throw 'resources.pri must not be packaged anymore' }
+        Write-Host "Rust + Slint Magpie.exe verified: $($staged.Length) bytes sha256=$stagedHash"
         Write-Host 'Frame-generation payload verified.'
 
     - name: Save hash
