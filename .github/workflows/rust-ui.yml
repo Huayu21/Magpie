@@ -1,0 +1,53 @@
+name: rust-ui
+
+on:
+  push:
+    paths:
+      - 'rust-ui/**'
+      - '.github/workflows/rust-ui.yml'
+  workflow_dispatch:
+
+jobs:
+  rust-ui:
+    name: Build Rust + Slint front-end
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: rust-ui
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Toolchain info
+        run: |
+          rustc --version
+          cargo --version
+
+      - name: Cache Cargo registry and target
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust-ui/target
+          key: rust-ui-${{ runner.os }}-${{ hashFiles('rust-ui/Cargo.toml', 'rust-ui/build.rs', 'rust-ui/src/**', 'rust-ui/ui/**') }}
+          restore-keys: |
+            rust-ui-${{ runner.os }}-
+
+      - name: Build Magpie.exe
+        run: cargo build --release --bin Magpie
+
+      - name: Verify and stage artifact
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Get-Item 'target/release/Magpie.exe'
+          if ($exe.Length -lt 100KB) { throw "Magpie.exe is unexpectedly small: $($exe.Length) bytes" }
+          New-Item -ItemType Directory -Force -Path 'dist' | Out-Null
+          Copy-Item $exe.FullName 'dist/Magpie.exe' -Force
+          Write-Host "Magpie.exe: $($exe.Length) bytes"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: magpie-rust-ui-${{ github.sha }}
+          path: rust-ui/dist/Magpie.exe
+          if-no-files-found: error

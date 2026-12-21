@@ -1,0 +1,190 @@
+import { Theme } from "theme.slint";
+import { ScrollView } from "std-widgets.slint";
+import { Card, Pill, PrimaryButton, GhostButton, FeatureCard, LinkRow } from "widgets.slint";
+import { IconBolt } from "icons.slint";
+
+// Landing page of the emerald Slint front-end. Stage 1 renders the static
+// overview; the live scaling controls are bound from the Rust host in a later stage.
+export component HomePage inherits Rectangle {
+    in property <bool> zh: true;
+    callback navigate(int);
+
+    background: transparent;
+
+    ScrollView {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+
+        VerticalLayout {
+            padding-left: 24px;
+            padding-right: 24px;
+            padding-top: 4px;
+            padding-bottom: 24px;
+            spacing: 16px;
+
+            // ---- Hero card ----
+            Card {
+                background: @linear-gradient(120deg, #123128 0%, #0F2B22 55%, #0D251D 100%);
+
+                HorizontalLayout {
+                    padding: 24px;
+                    spacing: 24px;
+                    cross-axis-alignment: center;
+
+                    VerticalLayout {
+                        spacing: 10px;
+                        horizontal-stretch: 1;
+                        alignment: start;
+
+                        HorizontalLayout {
+                            spacing: 8px;
+                            cross-axis-alignment: center;
+                            height: 22px;
+                            Pill { text: "SLIM"; accent: true; width: 46px; height: 20px; }
+                            Text {
+                                text: root.zh ? "纯补帧 · 低延迟 · 提高显卡占用" : "Frame generation only · Low latency · Higher GPU utilization";
+                                color: Theme.text-2;
+                                font-size: 11px;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        Text {
+                            text: root.zh ? "为经典游戏而生的帧生成" : "Frame generation built for classic games";
+                            color: Theme.text;
+                            font-size: 26px;
+                            font-weight: 700;
+                            wrap: word-wrap;
+                        }
+
+                        Text {
+                            text: root.zh
+                                ? "面向 DX9 / DX11 老游戏与无边框全屏场景，接入 DLSS / XeSS / FSR3 / Frayxel 补帧后端，专注于低延迟与高显卡利用率。"
+                                : "Tuned for DX9/DX11 classics and borderless gaming, powered by DLSS, XeSS, FSR3 and Frayxel frame generation for low latency and high GPU utilization.";
+                            color: Theme.text-2;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+
+                        Rectangle { height: 6px; }
+
+                        HorizontalLayout {
+                            spacing: 10px;
+                            height: 36px;
+                            PrimaryButton { text: root.zh ? "开始补帧" : "Start scaling"; width: 132px; }
+                            GhostButton { text: root.zh ? "查看缩放模式" : "Scaling modes"; width: 144px; clicked => { root.navigate(1); } }
+                        }
+                    }
+
+                    // Decorative frame-generation gauge.
+                    Rectangle {
+                        width: 148px;
+                        height: 148px;
+                        border-radius: 74px;
+                        background: #0C231C;
+                        border-width: 1px;
+                        border-color: Theme.border-soft;
+                        horizontal-stretch: 0;
+                        vertical-stretch: 0;
+
+                        Rectangle {
+                            x: 9px;
+                            y: 9px;
+                            width: 130px;
+                            height: 130px;
+                            border-radius: 65px;
+                            border-width: 6px;
+                            border-color: #163B2F;
+                        }
+
+                        Rectangle {
+                            x: 9px;
+                            y: 9px;
+                            width: 130px;
+                            height: 130px;
+                            border-radius: 65px;
+                            border-width: 6px;
+                            border-color: Theme.accent;
+                            opacity: 0.22;
+                        }
+
+                        IconBolt { x: 48px; y: 40px; width: 52px; height: 52px; color: Theme.accent; }
+                        Text {
+                            x: 0;
+                            y: 98px;
+                            width: parent.width;
+                            text: "FRAME GEN";
+                            font-size: 9px;
+                            font-weight: 700;
+                            horizontal-alignment: center;
+                            color: Theme.text-3;
+                        }
+                    }
+                }
+            }
+
+            // ---- Feature cards ----
+            HorizontalLayout {
+                spacing: 16px;
+                height: 108px;
+                FeatureCard {
+                    kind: 0;
+                    title: root.zh ? "低延迟" : "Low latency";
+                    description: root.zh
+                        ? "轻量原生界面与精简的补帧管线，减少额外等待。"
+                        : "A lightweight native UI and a lean present path keep added latency small.";
+                    tag: root.zh ? "延迟优先" : "Latency first";
+                }
+                FeatureCard {
+                    kind: 1;
+                    title: root.zh ? "提高显卡占用" : "Higher GPU utilization";
+                    description: root.zh
+                        ? "在 CPU 受限的老游戏中插入中间帧，让显卡保持忙碌。"
+                        : "Inserts interpolated frames in CPU-bound classics so the GPU stays busy.";
+                    tag: root.zh ? "更平滑" : "Smoother motion";
+                }
+                FeatureCard {
+                    kind: 2;
+                    title: root.zh ? "多补帧后端" : "Multiple backends";
+                    description: root.zh
+                        ? "按游戏与显卡自由切换后端，统一在同一套配置里。"
+                        : "Switch backends per game and GPU, all managed from one profile.";
+                    tag: "DLSS · XeSS · FSR3 · Frayxel";
+                }
+            }
+
+            // ---- Quick start ----
+            Card {
+                VerticalLayout {
+                    padding: 18px;
+                    spacing: 4px;
+
+                    Text {
+                        text: root.zh ? "快速开始" : "Quick start";
+                        color: Theme.text;
+                        font-size: 14px;
+                        font-weight: 600;
+                    }
+
+                    LinkRow {
+                        title: root.zh ? "1. 选择或创建缩放模式" : "1. Pick or create a scaling mode";
+                        subtitle: root.zh ? "选择补帧后端并调整效果链" : "Choose a frame generation backend and tune the effect chain";
+                        clicked => { root.navigate(1); }
+                    }
+                    LinkRow {
+                        title: root.zh ? "2. 为游戏绑定配置" : "2. Bind a profile to your game";
+                        subtitle: root.zh ? "默认配置匹配所有窗口，也可为单个应用单独配置" : "The default profile matches every window; override it per application";
+                        clicked => { root.navigate(2); }
+                    }
+                    LinkRow {
+                        title: root.zh ? "3. 调整快捷键与启动行为" : "3. Adjust shortcuts and startup behavior";
+                        subtitle: root.zh ? "设置补帧开关热键、托盘图标与开机自启" : "Configure the scaling hotkey, tray icon and auto start";
+                        clicked => { root.navigate(3); }
+                    }
+                }
+            }
+        }
+    }
+}

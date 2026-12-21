@@ -1,0 +1,336 @@
+import { Theme } from "theme.slint";
+import { NavItem, CaptionButton } from "widgets.slint";
+import { IconBolt } from "icons.slint";
+import { HomePage } from "page_home.slint";
+import { PlaceholderPage } from "page_placeholder.slint";
+
+// Root window of the Slint front-end.
+//
+// Native contract (see the Rust host in rust-ui/src/main.rs):
+//  - The top `Theme.titlebar-height` (40 DIPs) of the window is the drag area,
+//    except the right-most 3 * 46 DIPs where the caption buttons live.
+//  - "caption-action": 0 = minimize, 1 = toggle maximize, 2 = close.
+export component AppWindow inherits Window {
+    in-out property <int> page: 0;
+    in-out property <bool> zh: true;
+    in-out property <bool> win-maximized: false;
+
+    callback caption-action(int);
+    callback open-url(string);
+
+    title: "Magpie";
+    // Initial size (1000x680 DIPs) is applied by the native host; the window
+    // only advertises its minimum size here.
+    min-width: 860px;
+    min-height: 560px;
+    background: Theme.bg;
+    default-font-family: Theme.font;
+    default-font-size: 13px;
+
+    property <string> page-title: root.page == 0 ? (root.zh ? "主页" : "Home")
+        : root.page == 1 ? (root.zh ? "缩放模式" : "Scaling modes")
+        : root.page == 2 ? (root.zh ? "配置" : "Profiles")
+        : root.page == 3 ? (root.zh ? "设置" : "Settings")
+        : (root.zh ? "关于" : "About");
+
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        background: Theme.bg;
+
+        HorizontalLayout {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+            spacing: 0px;
+
+            // ------------------------------------------------------------ Sidebar
+            Rectangle {
+                width: 224px;
+                background: @linear-gradient(180deg, #0A1C16 0%, #0D251D 100%);
+
+                VerticalLayout {
+                    spacing: 0px;
+
+                    // Brand header: sits in the top drag strip, not interactive.
+                    Rectangle {
+                        height: Theme.titlebar-height;
+                        HorizontalLayout {
+                            padding-left: 16px;
+                            padding-right: 12px;
+                            spacing: 8px;
+                            cross-axis-alignment: center;
+
+                            Rectangle {
+                                width: 22px;
+                                height: 22px;
+                                border-radius: 6px;
+                                background: @linear-gradient(135deg, #1FD48A 0%, #0E8F5B 100%);
+                                horizontal-stretch: 0;
+                                IconBolt { x: 4px; y: 4px; width: 14px; height: 14px; color: #04140F; }
+                            }
+                            Text {
+                                text: "Magpie";
+                                color: Theme.text;
+                                font-size: 14px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                            }
+                            Rectangle {
+                                width: 38px;
+                                height: 18px;
+                                border-radius: 9px;
+                                background: Theme.accent-soft;
+                                border-width: 1px;
+                                border-color: Theme.accent-line;
+                                horizontal-stretch: 0;
+                                Text {
+                                    text: "SLIM";
+                                    x: 0;
+                                    y: 0;
+                                    width: parent.width;
+                                    height: parent.height;
+                                    font-size: 9px;
+                                    font-weight: 700;
+                                    color: Theme.accent;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        height: 1px;
+                        background: Theme.sidebar-line;
+                    }
+
+                    VerticalLayout {
+                        padding-top: 10px;
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        spacing: 4px;
+
+                        NavItem {
+                            kind: 0;
+                            label: root.zh ? "主页" : "Home";
+                            selected: root.page == 0;
+                            clicked => { root.page = 0; }
+                        }
+                        NavItem {
+                            kind: 1;
+                            label: root.zh ? "缩放模式" : "Scaling modes";
+                            selected: root.page == 1;
+                            clicked => { root.page = 1; }
+                        }
+                        NavItem {
+                            kind: 2;
+                            label: root.zh ? "配置" : "Profiles";
+                            selected: root.page == 2;
+                            clicked => { root.page = 2; }
+                        }
+                        NavItem {
+                            kind: 3;
+                            label: root.zh ? "设置" : "Settings";
+                            selected: root.page == 3;
+                            clicked => { root.page = 3; }
+                        }
+                        NavItem {
+                            kind: 4;
+                            label: root.zh ? "关于" : "About";
+                            selected: root.page == 4;
+                            clicked => { root.page = 4; }
+                        }
+                    }
+
+                    // Pushes the footer card to the bottom of the sidebar.
+                    Rectangle {
+                        vertical-stretch: 1;
+                        background: transparent;
+                    }
+
+                    // Footer: front-end status card.
+                    VerticalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        padding-bottom: 12px;
+
+                        Rectangle {
+                            border-radius: Theme.radius-m;
+                            background: #0F2B22;
+                            border-width: 1px;
+                            border-color: Theme.border-soft;
+
+                            VerticalLayout {
+                                padding: 12px;
+                                spacing: 4px;
+
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    cross-axis-alignment: center;
+                                    Rectangle {
+                                        width: 7px;
+                                        height: 7px;
+                                        border-radius: 4px;
+                                        background: Theme.accent;
+                                        horizontal-stretch: 0;
+                                    }
+                                    Text {
+                                        text: root.zh ? "Slint 原生界面" : "Native Slint UI";
+                                        color: Theme.text;
+                                        font-size: 11px;
+                                        font-weight: 600;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                                Text {
+                                    text: root.zh ? "界面层已切换至 Slint Skia 渲染" : "Front-end rendered with Slint + Skia";
+                                    color: Theme.text-3;
+                                    font-size: 10px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ------------------------------------------------------------ Main area
+            Rectangle {
+                horizontal-stretch: 1;
+                background: Theme.bg;
+
+                VerticalLayout {
+                    spacing: 0px;
+
+                    // Page header, also the window drag strip.
+                    Rectangle {
+                        height: Theme.titlebar-height;
+                        HorizontalLayout {
+                            padding-left: 24px;
+                            padding-right: 24px;
+                            cross-axis-alignment: center;
+                            spacing: 8px;
+
+                            Text {
+                                text: root.page-title;
+                                color: Theme.text;
+                                font-size: 13px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                            // Reserve the space of the caption buttons drawn on top.
+                            Rectangle {
+                                width: 3 * 46px;
+                                horizontal-stretch: 0;
+                                background: transparent;
+                            }
+                        }
+                    }
+
+                    // Page body
+                    Rectangle {
+                        vertical-stretch: 1;
+                        background: transparent;
+
+                        HomePage {
+                            x: 0;
+                            y: 0;
+                            width: parent.width;
+                            height: parent.height;
+                            visible: root.page == 0;
+                            zh: root.zh;
+                            navigate(p) => { root.page = p; }
+                        }
+
+                        PlaceholderPage {
+                            x: 0;
+                            y: 0;
+                            width: parent.width;
+                            height: parent.height;
+                            visible: root.page == 1;
+                            zh: root.zh;
+                            kind: 1;
+                            title: root.zh ? "缩放模式" : "Scaling modes";
+                            description: root.zh
+                                ? "管理补帧缩放模式：选择 DLSS / XeSS / FSR3 / Frayxel 补帧后端并调整效果链与参数。"
+                                : "Manage scaling modes: pick a DLSS / XeSS / FSR3 / Frayxel frame generation backend and tune its effect chain and parameters.";
+                            back => { root.page = 0; }
+                        }
+
+                        PlaceholderPage {
+                            x: 0;
+                            y: 0;
+                            width: parent.width;
+                            height: parent.height;
+                            visible: root.page == 2;
+                            zh: root.zh;
+                            kind: 2;
+                            title: root.zh ? "配置" : "Profiles";
+                            description: root.zh
+                                ? "默认配置作用于所有窗口，也可以为每个游戏单独创建配置并绑定缩放模式。"
+                                : "The default profile applies to every window; create per-game profiles to bind specific scaling modes.";
+                            back => { root.page = 0; }
+                        }
+
+                        PlaceholderPage {
+                            x: 0;
+                            y: 0;
+                            width: parent.width;
+                            height: parent.height;
+                            visible: root.page == 3;
+                            zh: root.zh;
+                            kind: 3;
+                            title: root.zh ? "设置" : "Settings";
+                            description: root.zh
+                                ? "语言、主题、托盘图标、开机自启、管理员模式、快捷键与截图等全局选项。"
+                                : "Global options: language, theme, tray icon, auto start, administrator mode, shortcuts and screenshots.";
+                            back => { root.page = 0; }
+                        }
+
+                        PlaceholderPage {
+                            x: 0;
+                            y: 0;
+                            width: parent.width;
+                            height: parent.height;
+                            visible: root.page == 4;
+                            zh: root.zh;
+                            kind: 4;
+                            title: root.zh ? "关于" : "About";
+                            description: root.zh
+                                ? "Magpie Slim — 专注于补帧的轻量版本，开源并保持对旧游戏的兼容。"
+                                : "Magpie Slim — a frame-generation focused build, open source and friendly to classic games.";
+                            back => { root.page = 0; }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ------------------------------------------------------------ Caption buttons (top-right)
+        HorizontalLayout {
+            x: parent.width - self.width;
+            y: 0;
+            height: Theme.titlebar-height;
+            spacing: 0px;
+
+            CaptionButton {
+                kind: 0;
+                clicked => { root.caption-action(0); }
+            }
+            CaptionButton {
+                kind: 1;
+                maximized: root.win-maximized;
+                clicked => { root.caption-action(1); }
+            }
+            CaptionButton {
+                kind: 2;
+                clicked => { root.caption-action(2); }
+            }
+        }
+    }
+}

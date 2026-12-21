@@ -1,0 +1,277 @@
+// Shared building blocks for the Slint front-end.
+
+import { Theme } from "theme.slint";
+import {
+    IconHome, IconLayers, IconTune, IconGear, IconInfo,
+    IconSpeed, IconMonitor,
+    IconClose, IconMinimize, IconMaximize, IconRestore, IconChevronRight
+} from "icons.slint";
+
+export component Card inherits Rectangle {
+    background: Theme.card;
+    border-radius: Theme.radius-l;
+    border-width: 1px;
+    border-color: Theme.border-soft;
+    clip: true;
+}
+
+// Small rounded tag, e.g. "SLIM" or "低延迟".
+export component Pill inherits Rectangle {
+    in property <string> text: "";
+    in property <bool> accent: false;
+    height: 20px;
+    width: 52px;
+    border-radius: 10px;
+    background: accent ? Theme.accent-soft : #143329;
+    border-width: 1px;
+    border-color: accent ? Theme.accent-line : Theme.border-soft;
+    Text {
+        text: root.text;
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+        font-size: 10px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        color: accent ? Theme.accent : Theme.text-2;
+    }
+}
+
+export component PrimaryButton inherits Rectangle {
+    in property <string> text: "";
+    in property <bool> enabled: true;
+    callback clicked();
+    width: 160px;
+    height: 36px;
+    border-radius: Theme.radius-s;
+    background: ta.pressed ? Theme.accent-pressed : (ta.has-hover ? Theme.accent-hover : Theme.accent);
+    animate background { duration: 100ms; }
+    opacity: enabled ? 1.0 : 0.45;
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+        padding-left: 14px;
+        padding-right: 14px;
+        alignment: center;
+        Text {
+            text: root.text;
+            color: Theme.on-accent;
+            font-size: 13px;
+            font-weight: 600;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+export component GhostButton inherits Rectangle {
+    in property <string> text: "";
+    in property <bool> enabled: true;
+    callback clicked();
+    width: 160px;
+    height: 36px;
+    border-radius: Theme.radius-s;
+    background: ta.pressed ? #163B2F : (ta.has-hover ? Theme.card-hover : Theme.card-2);
+    border-width: 1px;
+    border-color: ta.has-hover ? Theme.accent-line : Theme.border;
+    animate background { duration: 100ms; }
+    animate border-color { duration: 100ms; }
+    opacity: enabled ? 1.0 : 0.45;
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+        padding-left: 14px;
+        padding-right: 14px;
+        alignment: center;
+        Text {
+            text: root.text;
+            color: Theme.text;
+            font-size: 13px;
+            font-weight: 500;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+// Sidebar navigation entry: icon + label + selected indicator bar.
+export component NavItem inherits Rectangle {
+    in property <int> kind: 0;
+    in property <string> label: "";
+    in property <bool> selected: false;
+    callback clicked();
+    height: 38px;
+    border-radius: 10px;
+    background: ta.pressed ? #173F32 : (root.selected ? Theme.selected : (ta.has-hover ? #11302A : transparent));
+    animate background { duration: 100ms; }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    // Left accent bar for the active entry.
+    Rectangle {
+        x: 0;
+        y: 10px;
+        width: 3px;
+        height: 18px;
+        border-radius: 2px;
+        background: Theme.accent;
+        visible: root.selected;
+    }
+
+    HorizontalLayout {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+        padding-left: 14px;
+        padding-right: 10px;
+        spacing: 10px;
+        cross-axis-alignment: center;
+
+        if root.kind == 0 : IconHome { color: root.selected ? Theme.accent : Theme.text-2; width: 18px; height: 18px; }
+        if root.kind == 1 : IconLayers { color: root.selected ? Theme.accent : Theme.text-2; width: 18px; height: 18px; }
+        if root.kind == 2 : IconTune { color: root.selected ? Theme.accent : Theme.text-2; width: 18px; height: 18px; }
+        if root.kind == 3 : IconGear { color: root.selected ? Theme.accent : Theme.text-2; width: 18px; height: 18px; }
+        if root.kind == 4 : IconInfo { color: root.selected ? Theme.accent : Theme.text-2; width: 18px; height: 18px; }
+
+        Text {
+            text: root.label;
+            color: root.selected ? Theme.text : Theme.text-2;
+            font-size: 13px;
+            font-weight: root.selected ? 600 : 500;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+    }
+}
+
+// Custom caption button drawn in the Slint title bar (kind: 0 minimize, 1 maximize/restore, 2 close).
+export component CaptionButton inherits Rectangle {
+    in property <int> kind: 0;
+    in property <bool> maximized: false;
+    callback clicked();
+    width: 46px;
+    height: 40px;
+    background: ta.pressed
+        ? (root.kind == 2 ? #A5281B : #163B2F)
+        : (ta.has-hover ? (root.kind == 2 ? Theme.danger-bg : Theme.card-hover) : transparent);
+    animate background { duration: 90ms; }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    if root.kind == 0 : IconMinimize { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; width: 16px; height: 16px; color: Theme.text; }
+    if root.kind == 1 && !root.maximized : IconMaximize { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; width: 15px; height: 15px; color: Theme.text; }
+    if root.kind == 1 && root.maximized : IconRestore { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; width: 15px; height: 15px; color: Theme.text; }
+    if root.kind == 2 : IconClose { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; width: 15px; height: 15px; color: Theme.text; }
+}
+
+// Home page feature tile: icon, title and two-line description.
+export component FeatureCard inherits Card {
+    in property <int> kind: 0;
+    in property <string> title: "";
+    in property <string> description: "";
+    in property <string> tag: "";
+
+    HorizontalLayout {
+        padding: 18px;
+        spacing: 14px;
+        cross-axis-alignment: start;
+
+        Rectangle {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: Theme.accent-soft;
+            border-width: 1px;
+            border-color: Theme.accent-line;
+            if root.kind == 0 : IconSpeed { x: 8px; y: 8px; width: 20px; height: 20px; color: Theme.accent; }
+            if root.kind == 1 : IconMonitor { x: 8px; y: 8px; width: 20px; height: 20px; color: Theme.accent; }
+            if root.kind == 2 : IconLayers { x: 8px; y: 8px; width: 20px; height: 20px; color: Theme.accent; }
+        }
+
+        VerticalLayout {
+            spacing: 4px;
+            horizontal-stretch: 1;
+
+            Text {
+                text: root.title;
+                color: Theme.text;
+                font-size: 13px;
+                font-weight: 600;
+                wrap: word-wrap;
+            }
+            Text {
+                text: root.description;
+                color: Theme.text-2;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+            if root.tag != "" : Text {
+                text: root.tag;
+                color: Theme.accent;
+                font-size: 10px;
+                font-weight: 600;
+            }
+        }
+    }
+}
+
+// Row used by list-like cards: title + subtitle on the left, chevron on the right.
+export component LinkRow inherits Rectangle {
+    in property <string> title: "";
+    in property <string> subtitle: "";
+    callback clicked();
+    height: 52px;
+    border-radius: Theme.radius-m;
+    background: ta.has-hover ? Theme.card-2 : transparent;
+    animate background { duration: 100ms; }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        x: 8px;
+        y: 0;
+        width: parent.width - 16px;
+        height: parent.height;
+        spacing: 10px;
+        cross-axis-alignment: center;
+
+        VerticalLayout {
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text { text: root.title; color: Theme.text; font-size: 13px; font-weight: 500; overflow: elide; }
+            Text { text: root.subtitle; color: Theme.text-3; font-size: 11px; overflow: elide; }
+        }
+        IconChevronRight { width: 18px; height: 18px; color: Theme.text-3; }
+    }
+}

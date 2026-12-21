@@ -1,0 +1,89 @@
+import { Theme } from "theme.slint";
+import { ScrollView } from "std-widgets.slint";
+import { Card, GhostButton } from "widgets.slint";
+import { IconLayers, IconTune, IconGear, IconInfo } from "icons.slint";
+
+// Placeholder used for pages that have not been ported to Slint yet.
+export component PlaceholderPage inherits Rectangle {
+    in property <bool> zh: true;
+    in property <int> kind: 1;
+    in property <string> title: "";
+    in property <string> description: "";
+    callback back();
+
+    background: transparent;
+
+    ScrollView {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+
+        VerticalLayout {
+            padding-left: 24px;
+            padding-right: 24px;
+            padding-top: 4px;
+            padding-bottom: 24px;
+            spacing: 16px;
+
+            Card {
+                HorizontalLayout {
+                    padding: 28px;
+                    spacing: 20px;
+                    cross-axis-alignment: start;
+
+                    Rectangle {
+                        width: 48px;
+                        height: 48px;
+                        border-radius: 14px;
+                        background: Theme.accent-soft;
+                        border-width: 1px;
+                        border-color: Theme.accent-line;
+                        if root.kind == 1 : IconLayers { x: 12px; y: 12px; width: 24px; height: 24px; color: Theme.accent; }
+                        if root.kind == 2 : IconTune { x: 12px; y: 12px; width: 24px; height: 24px; color: Theme.accent; }
+                        if root.kind == 3 : IconGear { x: 12px; y: 12px; width: 24px; height: 24px; color: Theme.accent; }
+                        if root.kind == 4 : IconInfo { x: 12px; y: 12px; width: 24px; height: 24px; color: Theme.accent; }
+                    }
+
+                    VerticalLayout {
+                        spacing: 8px;
+                        horizontal-stretch: 1;
+
+                        Text { text: root.title; color: Theme.text; font-size: 20px; font-weight: 700; }
+                        Text { text: root.description; color: Theme.text-2; font-size: 12px; wrap: word-wrap; }
+                        Rectangle { height: 6px; }
+                        HorizontalLayout {
+                            height: 36px;
+                            spacing: 10px;
+                            GhostButton { text: root.zh ? "返回主页" : "Back to home"; width: 120px; clicked => { root.back(); } }
+                        }
+                    }
+                }
+            }
+
+            Card {
+                HorizontalLayout {
+                    padding: 18px;
+                    spacing: 12px;
+                    cross-axis-alignment: center;
+                    Rectangle {
+                        width: 6px;
+                        height: 6px;
+                        border-radius: 3px;
+                        background: Theme.accent;
+                        vertical-stretch: 0;
+                    }
+                    Text {
+                        text: root.zh
+                            ? "界面层已切换为 Slint 原生渲染，此页面的功能将随后端服务一起接入。"
+                            : "The front-end now renders natively with Slint; this page will be wired to the backend services next.";
+                        color: Theme.text-3;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                        horizontal-stretch: 1;
+                    }
+                }
+            }
+        }
+    }
+}

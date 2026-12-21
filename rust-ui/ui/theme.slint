@@ -1,0 +1,50 @@
+// Emerald dark theme shared by every page of the Slint front-end.
+// The palette mirrors the Magpie slim "emerald" redesign: deep green-black
+// surfaces, a vivid emerald accent and soft mint text.
+
+export global Theme {
+    // Surfaces
+    in property <color> bg: #0B1F1A;
+    in property <color> sidebar-top: #0A1C16;
+    in property <color> sidebar-bottom: #0D251D;
+    in property <color> sidebar-line: #143528;
+    in property <color> card: #10281F;
+    in property <color> card-2: #123128;
+    in property <color> card-hover: #143428;
+    in property <color> selected: #163B2F;
+    in property <color> border: #1E4D3F;
+    in property <color> border-soft: #173A2F;
+    in property <color> input: #0C231C;
+    in property <color> overlay: #04100CD9;
+
+    // Accent
+    in property <color> accent: #19C37D;
+    in property <color> accent-hover: #1FD48A;
+    in property <color> accent-pressed: #128F5C;
+    in property <color> accent-soft: #12382C;
+    in property <color> accent-line: #1E5A46;
+    in property <color> on-accent: #04140F;
+
+    // Text
+    in property <color> text: #E6F4EE;
+    in property <color> text-2: #9BB8AD;
+    in property <color> text-3: #7B9C8F;
+
+    // Semantic
+    in property <color> danger: #F07178;
+    in property <color> danger-bg: #C42B1C;
+    in property <color> warn: #E8B45A;
+
+    // Geometry
+    in property <length> radius-s: 8px;
+    in property <length> radius-m: 12px;
+    in property <length> radius-l: 16px;
+
+    // Keep in sync with SlintPlatform.cpp (TITLE_BAR_HEIGHT_DIPS / CAPTION_BUTTON_WIDTH_DIPS).
+    // The top titlebar-height strip of the window is used by the native hit-testing code
+    // as the window drag area, except for the right-most 3 caption buttons.
+    in property <length> titlebar-height: 40px;
+    in property <length> caption-button-width: 46px;
+
+    in property <string> font: "Microsoft YaHei UI";
+}
