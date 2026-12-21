@@ -157,7 +157,7 @@ bool ResolveConfigPath() {
 		return false;
 	}
 
-	const fs::path exeDirectory = Win32Helper::GetExePath().parent_path();
+	const fs::path exeDirectory = Magpie::Win32Helper::GetExePath().parent_path();
 	const ConfigSelection selected = SelectConfigLocation(exeDirectory, fs::path(localAppData.get()));
 	if (selected.error != ERROR_SUCCESS && selected.error != ERROR_FILE_NOT_FOUND
 		&& selected.error != ERROR_PATH_NOT_FOUND) {
@@ -170,7 +170,7 @@ bool ResolveConfigPath() {
 	state.portableMode = selected.portable;
 
 	// 确保配置文件夹存在
-	if (!Win32Helper::CreateDir(state.configDir.native(), true)) {
+	if (!Magpie::Win32Helper::CreateDir(state.configDir.native(), true)) {
 		const DWORD error = GetLastError();
 		state.lastError = "Create config directory failed: " + std::to_string(error);
 		Logger::Get().Win32Error("Magpie.Bridge: 创建配置文件夹失败");
@@ -273,8 +273,8 @@ BRIDGE_API bool magpie_bridge_initialize(void) {
 		return false;
 	}
 
-	logger.Info(StrHelper::Concat(L"Magpie.Bridge: 配置文件 ", state.configPath.native(),
-		state.portableMode ? L" (便携模式)" : L""));
+	logger.Info(StrHelper::Concat("Magpie.Bridge: 配置文件 ", PathToUtf8(state.configPath),
+		state.portableMode ? " (便携模式)" : ""));
 	state.lastError.clear();
 	state.initResult = true;
 	return true;
