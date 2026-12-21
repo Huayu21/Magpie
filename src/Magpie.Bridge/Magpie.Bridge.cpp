@@ -1,0 +1,366 @@
+// Magpie.Bridge implementation. See Magpie.Bridge.h for the contract.
+//
+// Deliberately dependency-light: no WinRT, no exceptions across the ABI, no
+// AppSettings (its Initialize path requires ResourceLoader/resources.pri,
+// which the Rust-host package no longer ships). Config I/O mirrors the
+// legacy reader's rules: UTF-8, root object, <= 16 MiB, crash-safe writes.
+//
+// Logging goes through the Shared Logger (spdlog), same as the rest of the
+// code base, so bridge diagnostics land in logs\magpie.log next to the exe.
+//
+// The config-location rules are inlined from src/Magpie/ConfigLocations.h:
+// that header lives in the WinUI project, which the bridge must not include.
+
+#include "pch.h"
+#include "Magpie.Bridge.h"
+
+// Windows 头文件
+#include <SDKDDKVer.h>
+#include <windows.h>
+#include <shlobj.h>
+
+// C++ 运行时头文件
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+// WIL
+#define WIL_ENABLE_EXCEPTIONS
+// 防止编译失败
+#define RESOURCE_SUPPRESS_STL
+#include <wil/stl.h>
+#undef RESOURCE_SUPPRESS_STL
+#undef WIL_ENABLE_EXCEPTIONS
+#include <wil/resource.h>
+#include <wil/win32_helpers.h>
+
+#include <rapidjson/document.h>
+
+#include "CommonSharedConstants.h"
+#include "Logger.h"
+#include "StrHelper.h"
+#include "Win32Helper.h"
+
+namespace fs = std::filesystem;
+
+namespace {
+
+constexpr int32_t BridgeAbiVersion = 1;
+// 与 ConfigPersistence::MaxFileBytes 保持一致
+constexpr size_t MaxConfigBytes = 16 * 1024 * 1024;
+
+struct BridgeState {
+	std::mutex mutex;
+	bool initialized = false;
+	bool initResult = false;
+	fs::path configPath;
+	fs::path configDir;
+	bool portableMode = false;
+	std::string lastError;
+	// 返回给宿主的字符串由桥持有，下一次调用前有效
+	std::string returned;
+};
+
+BridgeState& State() {
+	static BridgeState state;
+	return state;
+}
+
+const char* ReturnString(std::string value) {
+	BridgeState& state = State();
+	state.returned = std::move(value);
+	return state.returned.empty() ? "" : state.returned.c_str();
+}
+
+// 宿主传来的 UTF-8 转宽字符；失败返回空串
+std::wstring Utf8ToWide(std::string_view utf8) {
+	if (utf8.empty()) return {};
+	const int size = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+		utf8.data(), (int)utf8.size(), nullptr, 0);
+	if (size <= 0) return {};
+	std::wstring result(size, L'\0');
+	MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+		utf8.data(), (int)utf8.size(), result.data(), size);
+	return result;
+}
+
+std::string WideToUtf8(const wchar_t* text, size_t length) {
+	if (!text || !length) return {};
+	const int size = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS,
+		text, (int)length, nullptr, 0, nullptr, nullptr);
+	if (size <= 0) return {};
+	std::string result(size, '\0');
+	WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS,
+		text, (int)length, result.data(), size, nullptr, nullptr);
+	return result;
+}
+
+std::string PathToUtf8(const fs::path& path) {
+	return WideToUtf8(path.c_str(), path.native().size());
+}
+
+// 与 ConfigLocations::Directory 相同的目录规则
+fs::path ConfigDirectory(const fs::path& exe, const fs::path& localAppData, bool portable) {
+	auto directory = portable ? exe / L"config" / L"v4e" :
+		localAppData / L"Magpie" / L"config" / L"v4e";
+	directory.make_preferred();
+	return directory;
+}
+
+struct ConfigSelection {
+	fs::path destination;
+	fs::path source;
+	DWORD error = ERROR_SUCCESS;
+	bool portable = false;
+};
+
+// 与 ConfigLocations::Select 相同的位置选择规则
+ConfigSelection SelectConfigLocation(const fs::path& exe, const fs::path& localAppData) {
+	const auto portable = ConfigDirectory(exe, localAppData, true) / CommonSharedConstants::CONFIG_FILENAME;
+	const auto user = ConfigDirectory(exe, localAppData, false) / CommonSharedConstants::CONFIG_FILENAME;
+	ConfigSelection result;
+	result.destination = user;
+	const std::pair<fs::path, bool> candidates[]{
+		{portable, true}, {user, false}, {user.native() + L".bak", false},
+		{(exe / L"config" / L"config.json").make_preferred(), true},
+		{(localAppData / L"Magpie" / L"config" / L"v4" / L"config.json").make_preferred(), false},
+		{(localAppData / L"Magpie" / L"config" / L"v4" / L"config.json.bak").make_preferred(), false}
+	};
+	for (const auto& [path, isPortable] : candidates) {
+		const DWORD attributes = GetFileAttributesW(path.c_str());
+		const DWORD error = attributes == INVALID_FILE_ATTRIBUTES ? GetLastError() :
+			(attributes & FILE_ATTRIBUTE_DIRECTORY) ? ERROR_DIRECTORY : ERROR_SUCCESS;
+		if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) continue;
+		result.source = path;
+		result.portable = isPortable;
+		result.destination = isPortable ? portable : user;
+		result.error = error;
+		break;
+	}
+	return result;
+}
+
+bool ResolveConfigPath() {
+	BridgeState& state = State();
+
+	wil::unique_cotaskmem_string localAppData;
+	const HRESULT hr = SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DEFAULT, nullptr, localAppData.put());
+	if (FAILED(hr)) {
+		state.lastError = "SHGetKnownFolderPath failed";
+		Logger::Get().ComError("Magpie.Bridge: SHGetKnownFolderPath failed", hr);
+		return false;
+	}
+
+	const fs::path exeDirectory = Win32Helper::GetExePath().parent_path();
+	const ConfigSelection selected = SelectConfigLocation(exeDirectory, fs::path(localAppData.get()));
+	if (selected.error != ERROR_SUCCESS && selected.error != ERROR_FILE_NOT_FOUND
+		&& selected.error != ERROR_PATH_NOT_FOUND) {
+		// 可读性问题不阻塞桥：目标路径仍然有效，宿主界面上会显示状态
+		Logger::Get().Win32Error("Magpie.Bridge: 检查配置位置时出现问题");
+	}
+
+	state.configPath = selected.destination;
+	state.configDir = state.configPath.parent_path();
+	state.portableMode = selected.portable;
+
+	// 确保配置文件夹存在
+	if (!Win32Helper::CreateDir(state.configDir.native(), true)) {
+		const DWORD error = GetLastError();
+		state.lastError = "Create config directory failed: " + std::to_string(error);
+		Logger::Get().Win32Error("Magpie.Bridge: 创建配置文件夹失败");
+		return false;
+	}
+	return true;
+}
+
+bool ReadFileUtf8(const fs::path& path, std::string& content) noexcept {
+	try {
+		std::ifstream file(path, std::ios::binary);
+		if (!file.good()) return false;
+		content.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+		return content.size() <= MaxConfigBytes;
+	} catch (...) {
+		return false;
+	}
+}
+
+// 去掉 UTF-8 BOM
+std::string_view StripBom(std::string_view text) noexcept {
+	if (text.starts_with("\xEF\xBB\xBF")) text.remove_prefix(3);
+	return text;
+}
+
+bool ParseConfigObject(std::string_view text) noexcept {
+	if (text.empty()) return false;
+	rapidjson::Document doc;
+	doc.Parse<rapidjson::kParseValidateEncodingFlag>(text.data(), text.size());
+	return !doc.HasParseError() && doc.IsObject();
+}
+
+bool WriteFileUtf8(const fs::path& path, std::string_view content) noexcept {
+	try {
+		std::ofstream file(path, std::ios::binary | std::ios::trunc);
+		if (!file.good()) return false;
+		file.write(content.data(), (std::streamsize)content.size());
+		file.flush();
+		return file.good();
+	} catch (...) {
+		return false;
+	}
+}
+
+bool ReplaceFileAtomic(const fs::path& target, const fs::path& staging) noexcept {
+	// MoveFileExW + MOVEFILE_REPLACE_EXISTING：同卷 rename，崩溃安全
+	if (!MoveFileExW(staging.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+		Logger::Get().Win32Error("Magpie.Bridge: 替换配置文件失败");
+		DeleteFileW(staging.c_str());
+		return false;
+	}
+	return true;
+}
+
+bool JsonEscapeTo(std::string& out, std::string_view text) {
+	// 非 ASCII 字符（路径可能含中文）直接透传，JSON 支持 UTF-8
+	for (const char c : text) {
+		switch (c) {
+		case '"': out += "\\\""; break;
+		case '\\': out += "\\\\"; break;
+		case '\n': out += "\\n"; break;
+		case '\r': out += "\\r"; break;
+		case '\t': out += "\\t"; break;
+		default:
+			if ((unsigned char)c < 0x20) {
+				char buf[7];
+				snprintf(buf, sizeof(buf), "\\u%04x", (unsigned char)c);
+				out += buf;
+			} else {
+				out += c;
+			}
+		}
+	}
+	return true;
+}
+
+}
+// namespace
+
+using namespace Magpie;
+
+BRIDGE_API int32_t magpie_bridge_abi_version(void) {
+	return BridgeAbiVersion;
+}
+
+BRIDGE_API bool magpie_bridge_initialize(void) {
+	BridgeState& state = State();
+	std::lock_guard lock(state.mutex);
+	if (state.initialized) return state.initResult;
+	state.initialized = true;
+
+	Logger& logger = Logger::Get();
+	// 桥可能先于宿主初始化日志：重复初始化无害（spdlog rotating_logger_mt 会替换）
+	logger.Initialize(spdlog::level::info, CommonSharedConstants::LOG_PATH,
+		CommonSharedConstants::LOG_MAX_SIZE, 1);
+	logger.Info("Magpie.Bridge: 初始化");
+
+	if (!ResolveConfigPath()) {
+		state.initResult = false;
+		return false;
+	}
+
+	logger.Info(StrHelper::Concat(L"Magpie.Bridge: 配置文件 ", state.configPath.native(),
+		state.portableMode ? L" (便携模式)" : L""));
+	state.lastError.clear();
+	state.initResult = true;
+	return true;
+}
+
+BRIDGE_API void magpie_bridge_free_string(const char* s) {
+	UNREFERENCED_PARAMETER(s);
+	BridgeState& state = State();
+	std::lock_guard lock(state.mutex);
+	state.returned.clear();
+	state.returned.shrink_to_fit();
+}
+
+BRIDGE_API const char* magpie_bridge_config_path(void) {
+	BridgeState& state = State();
+	std::lock_guard lock(state.mutex);
+	if (!state.initialized) return nullptr;
+	return ReturnString(PathToUtf8(state.configPath));
+}
+
+BRIDGE_API const char* magpie_bridge_read_config(void) {
+	BridgeState& state = State();
+	std::lock_guard lock(state.mutex);
+	if (!state.initialized) return nullptr;
+	std::string content;
+	if (!ReadFileUtf8(state.configPath, content)) return nullptr;
+	return ReturnString(std::string(StripBom(content)));
+}
+
+BRIDGE_API bool magpie_bridge_validate_config(const char* json) {
+	if (!json) return false;
+	return ParseConfigObject(StripBom(json));
+}
+
+BRIDGE_API bool magpie_bridge_write_config(const char* json) {
+	BridgeState& state = State();
+	std::lock_guard lock(state.mutex);
+	if (!state.initialized || !json) return false;
+	const std::string_view text = StripBom(json);
+	if (text.empty() || text.size() > MaxConfigBytes || !ParseConfigObject(text)) return false;
+
+	// 统一以换行结尾（与既有配置格式一致）
+	std::string normalized(text);
+	normalized.push_back('\n');
+
+	const fs::path staging = state.configPath.native() + L".tmp";
+	if (!WriteFileUtf8(staging, normalized)) {
+		state.lastError = "Write staging file failed";
+		Logger::Get().Error("Magpie.Bridge: 写入临时配置文件失败");
+		return false;
+	}
+	if (!ReplaceFileAtomic(state.configPath, staging)) {
+		state.lastError = "Replace config file failed";
+		return false;
+	}
+	state.lastError.clear();
+	Logger::Get().Info(StrHelper::Concat("Magpie.Bridge: 配置已保存, ",
+		PathToUtf8(state.configPath), ", ", normalized.size(), " 字节"));
+	return true;
+}
+
+BRIDGE_API const char* magpie_bridge_status_json(void) {
+	BridgeState& state = State();
+	std::lock_guard lock(state.mutex);
+	if (!state.initialized) return nullptr;
+
+	std::string content;
+	const bool exists = ReadFileUtf8(state.configPath, content);
+	const bool valid = exists && ParseConfigObject(StripBom(content));
+
+	std::string json;
+	json.reserve(1024);
+	json += "{\"abiVersion\":";
+	json += std::to_string(BridgeAbiVersion);
+	json += ",\"configPath\":\"";
+	JsonEscapeTo(json, PathToUtf8(state.configPath));
+	json += "\",\"configExists\":";
+	json += exists ? "true" : "false";
+	json += ",\"configBytes\":";
+	json += std::to_string(content.size());
+	json += ",\"configValid\":";
+	json += valid ? "true" : "false";
+	json += ",\"portableMode\":";
+	json += state.portableMode ? "true" : "false";
+	json += ",\"logPath\":\"";
+	json += "logs/magpie.log";
+	json += "\"}";
+	return ReturnString(std::move(json));
+}

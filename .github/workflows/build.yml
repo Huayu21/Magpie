@@ -113,6 +113,18 @@ jobs:
     - name: Build
       run: python scripts/publish.py --compiler=MSVC --platform=x64
 
+    - name: Verify Magpie.Bridge DLL
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $dll = Get-Item -LiteralPath './publish/x64/Magpie.Bridge.dll'
+        if ($dll.Length -lt 100KB) { throw "Magpie.Bridge.dll is unexpectedly small: $($dll.Length) bytes" }
+        $bytes = [System.IO.File]::ReadAllBytes($dll.FullName)
+        foreach ($export in @('magpie_bridge_abi_version','magpie_bridge_initialize','magpie_bridge_status_json')) {
+          if (!([System.Text.Encoding]::ASCII.GetString($bytes).Contains($export))) { throw "missing export $export" }
+        }
+        Write-Host "Magpie.Bridge.dll verified: $($dll.Length) bytes"
+
     - name: Stage Rust + Slint front-end as Magpie.exe
       shell: pwsh
       run: |
@@ -158,6 +170,7 @@ jobs:
         if ($stagedHash -ne $rustHash) { throw 'Magpie.exe hash mismatch with Rust front-end output' }
         if (Test-Path -LiteralPath './publish/x64/Microsoft.UI.Xaml.dll') { throw 'WinUI runtime must not be packaged anymore' }
         if (Test-Path -LiteralPath './publish/x64/resources.pri') { throw 'resources.pri must not be packaged anymore' }
+        if (!(Test-Path -LiteralPath './publish/x64/Magpie.Bridge.dll' -PathType Leaf)) { throw 'Magpie.Bridge.dll missing from package' }
         Write-Host "Rust + Slint Magpie.exe verified: $($staged.Length) bytes sha256=$stagedHash"
         Write-Host 'Frame-generation payload verified.'
 

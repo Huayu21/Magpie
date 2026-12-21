@@ -1,11 +1,14 @@
-//! Magpie Slim front-end host, stage 1: a Rust process that owns the Slint window.
+//! Magpie Slim front-end host.
 //!
-//! The legacy C++ services and the Magpie.Core engine are wired in through an FFI bridge in
-//! later stages; this stage proves the Rust + Slint build on CI and keeps the emerald UI alive.
+//! Stage 2: the Rust process owns the Slint window and talks to the C++ core
+//! through Magpie.Bridge.dll (weak runtime dependency — see bridge.rs).
 //!
 //! Capability report: `Magpie.exe --capabilities` prints the contracts this front-end
 //! declares for the packaged frame-generation payload (scripts/Test-FSR3FGPackage.ps1 scans
 //! the packaged binary for the AMDOF marker).
+
+mod bridge;
+mod bridge_glue;
 
 slint::include_modules!();
 
@@ -49,6 +52,34 @@ fn main() -> Result<(), slint::PlatformError> {
             }
         }
     });
+
+    // Settings page: bring in the core-bridge status.
+    {
+        let ui_for_refresh = ui.as_weak();
+        ui.on_refresh_bridge(move || {
+            let Some(ui) = ui_for_refresh.upgrade() else {
+                return;
+            };
+            let _ = bridge::initialize();
+            let Some(status) = bridge::status() else {
+                ui.set_bridge_ok(false);
+                ui.set_bridge_line(bridge_glue::unavailable_line());
+                ui.set_status_json(String::new());
+                return;
+            };
+            ui.set_bridge_ok(true);
+            ui.set_bridge_line(bridge_glue::summary_line(&status));
+            ui.set_status_json(format!(
+                "abiVersion={} configExists={} configBytes={} configValid={} portableMode={}\n{}",
+                status.abi_version,
+                status.config_exists,
+                status.config_bytes,
+                status.config_valid,
+                status.portable_mode,
+                status.config_path
+            ));
+        });
+    }
 
     ui.run()
 }

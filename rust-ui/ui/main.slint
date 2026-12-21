@@ -3,6 +3,7 @@ import { NavItem, CaptionButton } from "widgets.slint";
 import { IconBolt } from "icons.slint";
 import { HomePage } from "page_home.slint";
 import { PlaceholderPage } from "page_placeholder.slint";
+import { SettingsPage } from "page_settings.slint";
 
 // Root window of the Slint front-end.
 //
@@ -17,6 +18,12 @@ export component AppWindow inherits Window {
 
     callback caption-action(int);
     callback open-url(string);
+    callback refresh-bridge();
+
+    // Core bridge (Magpie.Bridge.dll) status for the settings page.
+    in property <bool> bridge-ok: false;
+    in property <string> bridge-line: "";
+    in property <string> status-json: "";
 
     title: "Magpie";
     // Initial window size (1000x680 DIPs). Slint rejects `min-width`/`min-height`
@@ -278,19 +285,18 @@ export component AppWindow inherits Window {
                             back => { root.page = 0; }
                         }
 
-                        PlaceholderPage {
+                        SettingsPage {
                             x: 0;
                             y: 0;
                             width: parent.width;
                             height: parent.height;
                             visible: root.page == 3;
                             zh: root.zh;
-                            kind: 3;
-                            title: root.zh ? "设置" : "Settings";
-                            description: root.zh
-                                ? "语言、主题、托盘图标、开机自启、管理员模式、快捷键与截图等全局选项。"
-                                : "Global options: language, theme, tray icon, auto start, administrator mode, shortcuts and screenshots.";
+                            bridge-ok: root.bridge-ok;
+                            bridge-line: root.bridge-line;
+                            status-json: root.status-json;
                             back => { root.page = 0; }
+                            refresh => { root.refresh-bridge(); }
                         }
 
                         PlaceholderPage {

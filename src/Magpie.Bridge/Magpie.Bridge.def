@@ -1,0 +1,10 @@
+LIBRARY Magpie.Bridge
+EXPORTS
+	magpie_bridge_abi_version
+	magpie_bridge_initialize
+	magpie_bridge_free_string
+	magpie_bridge_config_path
+	magpie_bridge_read_config
+	magpie_bridge_validate_config
+	magpie_bridge_write_config
+	magpie_bridge_status_json

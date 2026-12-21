@@ -1,0 +1,126 @@
+import { Theme } from "theme.slint";
+import { ScrollView } from "std-widgets.slint";
+import { Card, GhostButton, Pill, PrimaryButton } from "widgets.slint";
+import { IconGear } from "icons.slint";
+
+// Settings page: shows the live C++ core bridge status (config location,
+// portability, payload health) once Magpie.Bridge.dll is wired in.
+export component SettingsPage inherits Rectangle {
+    in property <bool> zh: true;
+    in property <string> bridge-line: "";
+    in property <string> status-json: "";
+    in property <bool> bridge-ok: false;
+    callback back();
+    callback refresh();
+
+    background: transparent;
+
+    ScrollView {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+
+        VerticalLayout {
+            padding-left: 24px;
+            padding-right: 24px;
+            padding-top: 4px;
+            padding-bottom: 24px;
+            spacing: 16px;
+
+            Card {
+                HorizontalLayout {
+                    padding: 28px;
+                    spacing: 20px;
+                    cross-axis-alignment: start;
+
+                    Rectangle {
+                        width: 48px;
+                        height: 48px;
+                        border-radius: 14px;
+                        background: Theme.accent-soft;
+                        border-width: 1px;
+                        border-color: Theme.accent-line;
+                        IconGear { x: 12px; y: 12px; width: 24px; height: 24px; color: Theme.accent; }
+                    }
+
+                    VerticalLayout {
+                        spacing: 8px;
+                        horizontal-stretch: 1;
+
+                        Text { text: root.zh ? "设置" : "Settings"; color: Theme.text; font-size: 20px; font-weight: 700; }
+                        Text {
+                            text: root.zh
+                                ? "核心服务通过 Magpie.Bridge 与 Rust 宿主连接，配置读写走同一套崩溃安全逻辑。"
+                                : "Core services connect through Magpie.Bridge; config I/O uses the same crash-safe path as before.";
+                            color: Theme.text-2;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+                        Rectangle { height: 6px; }
+                        HorizontalLayout {
+                            height: 36px;
+                            spacing: 10px;
+                            GhostButton { text: root.zh ? "返回主页" : "Back to home"; width: 120px; clicked => { root.back(); } }
+                            PrimaryButton { text: root.zh ? "刷新状态" : "Refresh"; width: 120px; clicked => { root.refresh(); } }
+                        }
+                    }
+                }
+            }
+
+            Card {
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+
+                    HorizontalLayout {
+                        spacing: 10px;
+                        cross-axis-alignment: center;
+                        Rectangle {
+                            width: 8px;
+                            height: 8px;
+                            border-radius: 4px;
+                            background: root.bridge-ok ? Theme.accent : Theme.text-3;
+                        }
+                        Text {
+                            text: root.zh ? "核心桥状态" : "Core bridge status";
+                            color: Theme.text;
+                            font-size: 14px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                        }
+                        Pill { text: root.bridge-ok ? (root.zh ? "已连接" : "Connected") : (root.zh ? "未连接" : "Offline"); }
+                    }
+
+                    Text {
+                        text: root.bridge-line == "" ? (root.zh ? "等待核心桥加载…" : "Waiting for the core bridge…") : root.bridge-line;
+                        color: Theme.text-2;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            Card {
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 10px;
+
+                    Text {
+                        text: root.zh ? "状态详情（来自核心桥 JSON）" : "Status detail (core bridge JSON)";
+                        color: Theme.text;
+                        font-size: 13px;
+                        font-weight: 600;
+                    }
+                    Text {
+                        text: root.status-json == "" ? "-" : root.status-json;
+                        color: Theme.text-3;
+                        font-size: 11px;
+                        font-family: "Consolas";
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+    }
+}
