@@ -3,9 +3,10 @@
 .SYNOPSIS
 Downloads and verifies the third-party SDK inputs of the slim frame-generation
 build (NVIDIA DLSS headers/lib, Intel XeSS SDK, AMD FidelityFX SDK, NVAPI
-headers, NVIDIA Optical Flow interface headers and the DLSSG SM86 community
-runtime) and lays them out for DLSSSdkDir / XeSSSdkDir / FSR3SdkDir /
-NvapiSdkDir / NvidiaOpticalFlowSdkDir / DlssgSm86RuntimeDir.
+headers, NVIDIA Optical Flow interface headers, the DLSSG SM86 community
+runtime and the Frayxel Frame Generation SDK) and lays them out for DLSSSdkDir /
+XeSSSdkDir / FSR3SdkDir / NvapiSdkDir / NvidiaOpticalFlowSdkDir /
+DlssgSm86RuntimeDir / FrayxelSdkDir.
 
 .DESCRIPTION
 Every download is pinned by URL, size and SHA256. Re-running against an
@@ -14,7 +15,7 @@ files. No downloaded binary is executed.
 
 .PARAMETER OutputDirectory
 Directory that receives dlss-sdk/, xess-sdk/, fx-sdk/, nvapi-sdk/,
-nvof-sdk/ and dlssg-sm86/.
+nvof-sdk/, dlssg-sm86/ and frayxel-sdk/.
 #>
 param(
     [Parameter(Mandatory = $true)]
@@ -227,5 +228,11 @@ if (!$dlssgComplete) {
 } else {
     Write-Output 'Verified DLSSG SM86 0.4.0 runtime already present.'
 }
+
+#####################################################################
+# Frayxel Frame Generation SDK 0.7.5 (D3D11 backend)
+#####################################################################
+$frayxelDir = Join-Path $OutputDirectory 'frayxel-sdk'
+& (Join-Path $PSScriptRoot 'Fetch-FrayxelSdk.ps1') -OutputDirectory $frayxelDir
 
 Write-Output "Frame-generation SDK inputs ready under $OutputDirectory"

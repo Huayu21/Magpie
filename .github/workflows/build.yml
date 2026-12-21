@@ -60,7 +60,7 @@ jobs:
       uses: actions/cache@v6
       with:
         path: ${{ runner.temp }}/framegen-sdks
-        key: FrameGenSdks-v2-${{ hashFiles('scripts/Fetch-FrameGenSdks.ps1', 'scripts/Fetch-DlssgSm86.ps1', 'scripts/DlssgSm86Package.ps1', 'scripts/Fetch-NvapiHeaders.ps1', 'scripts/Fetch-NvofSdk.ps1', 'src/Shared/DlssgSm86Package.h') }}
+        key: FrameGenSdks-v3-${{ hashFiles('scripts/Fetch-FrameGenSdks.ps1', 'scripts/Fetch-DlssgSm86.ps1', 'scripts/DlssgSm86Package.ps1', 'scripts/Fetch-NvapiHeaders.ps1', 'scripts/Fetch-NvofSdk.ps1', 'scripts/Fetch-FrayxelSdk.ps1', 'src/Shared/DlssgSm86Package.h') }}
 
     - name: Fetch frame-generation SDKs
       shell: pwsh
@@ -78,17 +78,20 @@ jobs:
             <EnableFSR3FrameGeneration>true</EnableFSR3FrameGeneration>
             <EnableXeSSFrameGeneration>true</EnableXeSSFrameGeneration>
             <EnableNvidiaOpticalFlow>true</EnableNvidiaOpticalFlow>
+            <EnableFrayxelFrameGeneration>true</EnableFrayxelFrameGeneration>
             <DLSSSdkDir>$deps\dlss-sdk</DLSSSdkDir>
             <FSR3SdkDir>$deps\fx-sdk</FSR3SdkDir>
             <XeSSSdkDir>$deps\xess-sdk</XeSSSdkDir>
             <NvapiSdkDir>$deps\nvapi-sdk</NvapiSdkDir>
             <NvidiaOpticalFlowSdkDir>$deps\nvof-sdk</NvidiaOpticalFlowSdkDir>
+            <FrayxelSdkDir>$deps\frayxel-sdk</FrayxelSdkDir>
             <DlssgSm86RuntimeDir>$deps\dlssg-sm86</DlssgSm86RuntimeDir>
           </PropertyGroup>
         </Project>
         "@
         Set-Content -LiteralPath src/BuildOptions.props.user -Value $props -Encoding utf8NoBOM
         Get-Content -LiteralPath src/BuildOptions.props.user
+        if (!(Test-Path (Join-Path $deps 'frayxel-sdk\bin\frayxel_gpu.dll') -PathType Leaf)) { throw 'Frayxel SDK payload missing' }
 
     - name: Build
       run: python scripts/publish.py --compiler=MSVC --platform=x64
