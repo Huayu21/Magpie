@@ -430,8 +430,7 @@ std::string BuildEffectsJson(const char* language) {
 		AddJsonString(cat, "description", description, alloc);
 		cat.AddMember("interface", isInterface, alloc);
 		cat.AddMember("installedCount", categoryInstalled, alloc);
-		rapidjson::Value subcategories = BuildSubcategories(category, alloc);
-		cat.AddMember("subcategories", subcategories, alloc);
+		cat.AddMember("subcategories", BuildSubcategories(category, alloc), alloc);
 		categories.PushBack(cat, alloc);
 
 		if (isModuleCategory(id)) {
@@ -481,8 +480,7 @@ std::string BuildEffectsJson(const char* language) {
 			purpose.SetString(id.data(), (rapidjson::SizeType)id.size(), alloc);
 			purposes.PushBack(purpose, alloc);
 			iface.AddMember("purposes", purposes, alloc);
-			rapidjson::Value subcategories = BuildSubcategories(category, alloc);
-			iface.AddMember("subcategories", subcategories, alloc);
+			iface.AddMember("subcategories", BuildSubcategories(category, alloc), alloc);
 			interfaces.PushBack(iface, alloc);
 		}
 	}
