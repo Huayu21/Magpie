@@ -76,20 +76,34 @@ private:
 	uint64_t _sdkFrameId = 1;
 };
 
-// Capacity retries of the same reset sample are harmless. A second missing
-// sample is not a bootstrap; a mandatory provider must not silently disappear.
+// Capacity retries of the same reset sample are harmless. A mandatory provider
+// must not silently disappear, so an unbounded run of reset-only samples fails
+// closed. Bootstrap may restart a bounded number of times in the same capture
+// session: a focus change or capture interruption right after the first
+// zero-motion frame legitimately resets the estimator again before the first
+// valid sample can be produced.
 class FSR3FGMotionAdmission {
 public:
 	bool Accept(FrameGuidanceAvailability availability, FSR3FGSourceSample sample) noexcept {
-		if (availability == FrameGuidanceAvailability::Valid) { _missing = {}; return true; }
+		if (availability == FrameGuidanceAvailability::Valid) { _missing = {}; _bootstrapResets = 0; return true; }
 		if (availability != FrameGuidanceAvailability::ResetOnly || !sample.frameId) return false;
-		if (_missing.frameId && _missing.sequence == sample.sequence &&
-			_missing.generation == sample.generation && _missing.frameId != sample.frameId) return false;
+		if (!_missing.frameId || _missing.sequence != sample.sequence ||
+			_missing.generation != sample.generation) {
+			// First missing sample of a capture session or resource generation.
+			_missing = sample;
+			_bootstrapResets = 0;
+			return true;
+		}
+		if (_missing.frameId == sample.frameId) return true;
+		if (_bootstrapResets >= kMaxBootstrapResets) return false;
+		++_bootstrapResets;
 		_missing = sample;
 		return true;
 	}
 private:
+	static constexpr uint32_t kMaxBootstrapResets = 2;
 	FSR3FGSourceSample _missing{};
+	uint32_t _bootstrapResets = 0;
 };
 
 // The pinned SDK ignores Present flags while interpolating, but honors vsync.

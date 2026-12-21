@@ -95,11 +95,17 @@ int main() {
 	FSR3FGMotionAdmission motion;
 	Check(motion.Accept(FrameGuidanceAvailability::ResetOnly, {1,1,1}), "provider bootstrap accepted");
 	Check(motion.Accept(FrameGuidanceAvailability::ResetOnly, {1,1,1}), "capacity retry is not another missing sample");
-	Check(!motion.Accept(FrameGuidanceAvailability::ResetOnly, {2,1,1}), "consecutive reset-only samples fail closed");
+	Check(motion.Accept(FrameGuidanceAvailability::ResetOnly, {2,1,1}),
+		"bootstrap restarted by a capture interruption before the first valid sample is accepted");
+	Check(motion.Accept(FrameGuidanceAvailability::ResetOnly, {3,1,1}), "bounded bootstrap restarts are accepted");
+	Check(!motion.Accept(FrameGuidanceAvailability::ResetOnly, {4,1,1}),
+		"an unbounded run of reset-only samples fails closed");
+	Check(motion.Accept(FrameGuidanceAvailability::Valid, {5,1,1}), "valid sample recovers after bounded resets");
 	Check(motion.Accept(FrameGuidanceAvailability::ResetOnly, {1,2,1}), "new capture session bootstraps");
 	Check(motion.Accept(FrameGuidanceAvailability::Valid, {2,2,1}), "valid stationary vectors accepted regardless of values");
 	Check(motion.Accept(FrameGuidanceAvailability::ResetOnly, {3,2,1}), "legitimate reset after valid input accepted");
-	Check(motion.Accept(FrameGuidanceAvailability::ResetOnly, {4,2,2}), "resource recreation permits bootstrap");
+	Check(motion.Accept(FrameGuidanceAvailability::ResetOnly, {4,2,1}), "valid input restores the bootstrap restart budget");
+	Check(motion.Accept(FrameGuidanceAvailability::ResetOnly, {5,2,2}), "resource recreation permits bootstrap");
 	for (auto state : {FrameGuidanceAvailability::Unavailable, FrameGuidanceAvailability::ProviderFailed,
 		FrameGuidanceAvailability::ProviderStopped, FrameGuidanceAvailability::SynchronizationFailed})
 		Check(!motion.Accept(state, {1,3,1}), "failure is fatal even on a first/reset input");
