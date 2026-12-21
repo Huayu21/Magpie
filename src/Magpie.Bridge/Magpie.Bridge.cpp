@@ -268,8 +268,6 @@ bool JsonEscapeTo(std::string& out, std::string_view text) {
 }
 // namespace
 
-using namespace Magpie;
-
 BRIDGE_API int32_t magpie_bridge_abi_version(void) {
 	return BridgeAbiVersion;
 }
