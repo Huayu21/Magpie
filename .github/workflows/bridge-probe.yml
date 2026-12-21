@@ -64,9 +64,15 @@ jobs:
     # Runs conan install for every conanfile under src/ (cached); produces the
     # conandeps.props files that Magpie.Bridge.vcxproj imports.
     - name: Install Conan dependencies
-      run: '&"$env:MSBUILD" src/_ConanDeps/_ConanDeps.vcxproj -p:Configuration=Release -p:Platform=x64 -m'
+      shell: pwsh
+      run: |
+        $root = (Resolve-Path '.').Path + '\'
+        & "$env:MSBUILD" src/_ConanDeps/_ConanDeps.vcxproj -p:Configuration=Release -p:Platform=x64 "-p:SolutionDir=$root" -m
 
     # Compile-only: no link, no ProjectReference build. WIL comes from the
     # NuGet restore; fmt/rapidjson/spdlog includes come from conandeps.props.
     - name: Compile bridge (syntax + headers)
-      run: '&"$env:MSBUILD" src/Magpie.Bridge/Magpie.Bridge.vcxproj -t:ClCompile -p:BuildProjectReferences=false -p:Configuration=Release -p:Platform=x64 -p:RestorePackagesConfig=true -restore -m'
+      shell: pwsh
+      run: |
+        $root = (Resolve-Path '.').Path + '\'
+        & "$env:MSBUILD" src/Magpie.Bridge/Magpie.Bridge.vcxproj -t:ClCompile -p:BuildProjectReferences=false -p:Configuration=Release -p:Platform=x64 -p:RestorePackagesConfig=true "-p:SolutionDir=$root" -restore -m
