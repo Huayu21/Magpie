@@ -71,7 +71,12 @@ struct Bridge {
 mod windows_dll {
     use std::ffi::c_void;
 
+    // The handle is a process-wide module reference (LoadLibraryW is
+    // ref-counted and thread-safe); safe to share across threads.
     pub struct LoadedLibrary(*mut c_void);
+
+    unsafe impl Send for LoadedLibrary {}
+    unsafe impl Sync for LoadedLibrary {}
 
     impl LoadedLibrary {
         pub fn load(name_utf16: &[u16]) -> Result<Self, ()> {
@@ -106,7 +111,9 @@ mod windows_dll {
 
 static BRIDGE: OnceLock<Result<Bridge, BridgeError>> = OnceLock::new();
 
-fn resolve() -> &'static Result<Bridge, BridgeError> {
+fn resolve() -> Result<&'static Bridge, BridgeError> {
+    // get_or_init's closure may return Err; map a shared error reference to an
+    // owned clone so callers match on values, not references.
     BRIDGE.get_or_init(|| {
         let name_utf16: Vec<u16> = crate::bridge_glue::to_utf16(BRIDGE_DLL_NAME);
         let library = match windows_dll::LoadedLibrary::load(&name_utf16) {
@@ -115,32 +122,43 @@ fn resolve() -> &'static Result<Bridge, BridgeError> {
         };
 
         macro_rules! symbol {
-            ($lib:expr, $name:literal, $ty:ty) => {
-                match $lib.proc_address($name) {
+            ($name:literal, $ty:ty) => {
+                match library.proc_address($name) {
                     Ok(addr) => unsafe { std::mem::transmute::<*const c_void, $ty>(addr) },
                     Err(_) => return Err(BridgeError::AbiMismatch),
                 }
             };
         }
 
-        let abi_version: AbiVersionFn = symbol!(library, "magpie_bridge_abi_version", AbiVersionFn);
+        // Resolve every symbol before moving the library handle into the
+        // struct (macros borrow `library` here, so this must come first).
+        let abi_version: AbiVersionFn = symbol!("magpie_bridge_abi_version", AbiVersionFn);
         // Version gate before anything else runs.
         if unsafe { abi_version() } != EXPECTED_ABI_VERSION {
             return Err(BridgeError::AbiMismatch);
         }
+        let initialize: InitializeFn = symbol!("magpie_bridge_initialize", InitializeFn);
+        let free_string: FreeStringFn = symbol!("magpie_bridge_free_string", FreeStringFn);
+        let config_path: ConfigPathFn = symbol!("magpie_bridge_config_path", ConfigPathFn);
+        let read_config: ReadConfigFn = symbol!("magpie_bridge_read_config", ReadConfigFn);
+        let validate_config: ValidateConfigFn = symbol!("magpie_bridge_validate_config", ValidateConfigFn);
+        let write_config: WriteConfigFn = symbol!("magpie_bridge_write_config", WriteConfigFn);
+        let status_json: StatusJsonFn = symbol!("magpie_bridge_status_json", StatusJsonFn);
 
         Ok(Bridge {
             _library: library,
             abi_version,
-            initialize: symbol!(library, "magpie_bridge_initialize", InitializeFn),
-            free_string: symbol!(library, "magpie_bridge_free_string", FreeStringFn),
-            config_path: symbol!(library, "magpie_bridge_config_path", ConfigPathFn),
-            read_config: symbol!(library, "magpie_bridge_read_config", ReadConfigFn),
-            validate_config: symbol!(library, "magpie_bridge_validate_config", ValidateConfigFn),
-            write_config: symbol!(library, "magpie_bridge_write_config", WriteConfigFn),
-            status_json: symbol!(library, "magpie_bridge_status_json", StatusJsonFn),
+            initialize,
+            free_string,
+            config_path,
+            read_config,
+            validate_config,
+            write_config,
+            status_json,
         })
     })
+    .as_ref()
+    .map_err(|e| e.clone())
 }
 
 fn take_string(bridge: &Bridge, raw: *const u8) -> Option<String> {
@@ -170,10 +188,7 @@ pub fn is_available() -> bool {
 }
 
 pub fn error() -> Option<BridgeError> {
-    match resolve() {
-        Ok(_) => None,
-        Err(e) => Some(e.clone()),
-    }
+    resolve().err()
 }
 
 /// Runs bridge initialization once; later calls return the first result.
@@ -207,8 +222,7 @@ pub fn validate_config(json: &str) -> bool {
         Ok(b) => b,
         Err(_) => return false,
     };
-    let utf16_free = json.as_bytes().to_vec();
-    let mut with_nul = utf16_free;
+    let mut with_nul = json.as_bytes().to_vec();
     with_nul.push(0);
     unsafe { (bridge.validate_config)(with_nul.as_ptr()) }
 }
