@@ -45,7 +45,6 @@
 #include "CommonSharedConstants.h"
 #include "Logger.h"
 #include "StrHelper.h"
-#include "Win32Helper.h"
 
 namespace fs = std::filesystem;
 
@@ -146,6 +145,25 @@ ConfigSelection SelectConfigLocation(const fs::path& exe, const fs::path& localA
 	return result;
 }
 
+const fs::path& ExePath() noexcept {
+	// 等价于 Magpie::Win32Helper::GetExePath：桥不链接 Magpie.Core 静态库，
+	// 避免把 dwmapi/MinHook 等宿主依赖拖进链接（LNK2001）。
+	static const fs::path exePath = [] {
+		wchar_t buf[MAX_PATH];
+		const DWORD len = GetModuleFileNameW(nullptr, buf, MAX_PATH);
+		return fs::path(std::wstring(buf, len));
+	}();
+	return exePath;
+}
+
+bool CreateDirIfNotExist(const std::wstring& path) noexcept {
+	// 等价于 Magpie::Win32Helper::CreateDir：逐级创建，已存在视为成功
+	if (path.empty()) return false;
+	std::error_code ec;
+	fs::create_directories(path, ec);
+	return !ec || fs::exists(path);
+}
+
 bool ResolveConfigPath() {
 	BridgeState& state = State();
 
@@ -157,7 +175,7 @@ bool ResolveConfigPath() {
 		return false;
 	}
 
-	const fs::path exeDirectory = Magpie::Win32Helper::GetExePath().parent_path();
+	const fs::path exeDirectory = ExePath().parent_path();
 	const ConfigSelection selected = SelectConfigLocation(exeDirectory, fs::path(localAppData.get()));
 	if (selected.error != ERROR_SUCCESS && selected.error != ERROR_FILE_NOT_FOUND
 		&& selected.error != ERROR_PATH_NOT_FOUND) {
@@ -170,7 +188,7 @@ bool ResolveConfigPath() {
 	state.portableMode = selected.portable;
 
 	// 确保配置文件夹存在
-	if (!Magpie::Win32Helper::CreateDir(state.configDir.native(), true)) {
+	if (!CreateDirIfNotExist(state.configDir.native())) {
 		const DWORD error = GetLastError();
 		state.lastError = "Create config directory failed: " + std::to_string(error);
 		Logger::Get().Win32Error("Magpie.Bridge: 创建配置文件夹失败");

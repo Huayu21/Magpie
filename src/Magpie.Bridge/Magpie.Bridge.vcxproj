@@ -23,27 +23,18 @@
     <Import Project="..\Common.Post.props" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
-  <!-- conan 依赖（fmt/rapidjson/spdlog）：与 Magpie.Core 相同的导入方式 -->
-  <Import Project="$(SolutionDir)\obj\$(Platform)\$(Configuration)\_ConanDeps\Magpie.Bridge\conandeps.props" Condition="'$(MagpieIntermediateRoot)' == '' And Exists('$(SolutionDir)\obj\$(Platform)\$(Configuration)\_ConanDeps\Magpie.Bridge\conandeps.props')" />
-  <Import Project="$(MagpieIntermediateRoot)_ConanDeps\Magpie.Bridge\conandeps.props" Condition="'$(MagpieIntermediateRoot)' != '' And Exists('$(MagpieIntermediateRoot)_ConanDeps\Magpie.Bridge\conandeps.props')" />
+  <!-- conan 依赖（fmt/rapidjson/spdlog）由 Common.Post.props 自动导入本工程的 conandeps.props -->
   <ItemDefinitionGroup>
     <ClCompile>
       <PreprocessorDefinitions>MAGPIE_BRIDGE_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <!-- Win32Helper.h 等来自 Magpie.Core 的 include 目录 -->
-      <AdditionalIncludeDirectories>..\Magpie.Core\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
-      <!-- Rust 宿主不链接 CRT；桥自带静态 CRT（HybridCRT 规则已由 Common.Post 引入） -->
+      <!-- 桥自包含：不链接 Magpie.Core 静态库（避免拖入 dwmapi/MinHook 宿主依赖），
+           Logger/StrHelper 等 Shared 源文件由 Common.Post.props 的 Shared.vcxitems 直接编译进 DLL -->
       <ModuleDefinitionFile>Magpie.Bridge.def</ModuleDefinitionFile>
     </Link>
   </ItemDefinitionGroup>
-  <!-- 桥链接 Magpie.Core 静态库：日志、Win32Helper 等随 Core 一起进来 -->
-  <ItemGroup>
-    <ProjectReference Include="..\Magpie.Core\Magpie.Core.vcxproj">
-      <Project>{0e5205ae-dfa9-4cb8-b662-e43cd6512e2a}</Project>
-    </ProjectReference>
-  </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Magpie.Bridge.h" />
     <ClInclude Include="pch.h" />

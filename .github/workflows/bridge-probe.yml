@@ -1,8 +1,8 @@
 name: bridge-probe
 
-# Fast feedback lane for the Magpie.Bridge DLL: compile-only check of the
-# bridge project (no link, no full core build). Surfaces C++ errors in
-# ~3 minutes instead of the ~11-minute full-solution build.
+# Fast feedback lane for the Magpie.Bridge DLL: compile + link of the
+# bridge project only (self-contained, no core build). Surfaces C++
+# and link errors in ~4 minutes instead of the ~11-minute full build.
 on:
   push:
     paths: [ '.github/workflows/bridge-probe.yml', 'src/Magpie.Bridge/**', 'src/Shared/**', 'src/Common.Pre.props', 'src/Common.Post.props', 'src/BuildOptions.props', 'conan-locks/Magpie.Bridge.lock' ]
@@ -69,10 +69,31 @@ jobs:
         $root = (Resolve-Path '.').Path + '\'
         & "$env:MSBUILD" src/_ConanDeps/_ConanDeps.vcxproj -p:Configuration=Release -p:Platform=x64 "-p:SolutionDir=$root" -m
 
-    # Compile-only: no link, no ProjectReference build. WIL comes from the
-    # NuGet restore; fmt/rapidjson/spdlog includes come from conandeps.props.
+    # Compile-only: no ProjectReference build. WIL comes from the NuGet
+    # restore; fmt/rapidjson/spdlog includes come from conandeps.props.
     - name: Compile bridge (syntax + headers)
       shell: pwsh
       run: |
         $root = (Resolve-Path '.').Path + '\'
         & "$env:MSBUILD" src/Magpie.Bridge/Magpie.Bridge.vcxproj -t:ClCompile -p:BuildProjectReferences=false -p:Configuration=Release -p:Platform=x64 -p:RestorePackagesConfig=true "-p:SolutionDir=$root" -restore -m
+
+    # Link the bridge DLL and validate its export table. The bridge is
+    # self-contained (no Magpie.Core link), so this needs no core build
+    # and catches LNK errors in ~4 minutes instead of the full solution.
+    - name: Link bridge DLL and verify exports
+      shell: pwsh
+      run: |
+        $root = (Resolve-Path '.').Path + '\'
+        & "$env:MSBUILD" src/Magpie.Bridge/Magpie.Bridge.vcxproj -t:Link -p:BuildProjectReferences=false -p:Configuration=Release -p:Platform=x64 -p:RestorePackagesConfig=true "-p:SolutionDir=$root" -m
+        if ($LASTEXITCODE -ne 0) { throw "bridge link failed" }
+        $dll = "src/Magpie.Bridge/../../bin/x64/Release/Magpie.Bridge.dll"
+        if (-not (Test-Path $dll)) { throw "Magpie.Bridge.dll not produced: $dll" }
+        $size = (Get-Item $dll).Length
+        Write-Host "Magpie.Bridge.dll size = $size bytes"
+        if ($size -lt 51200) { throw "Magpie.Bridge.dll too small ($size bytes)" }
+        $bytes = [System.IO.File]::ReadAllBytes($dll)
+        $text = [System.Text.Encoding]::ASCII.GetString($bytes)
+        foreach ($exp in @('magpie_bridge_abi_version','magpie_bridge_initialize','magpie_bridge_status_json','magpie_bridge_write_config')) {
+          if (-not $text.Contains($exp)) { throw "export symbol missing from DLL: $exp" }
+        }
+        Write-Host "Magpie.Bridge.dll export table OK (abi_version/initialize/status_json/write_config confirmed)"
