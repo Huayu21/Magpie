@@ -61,8 +61,34 @@ BRIDGE_API bool magpie_bridge_write_config(const char* json);
 
 // Returns a curated status snapshot as JSON:
 // { "abiVersion", "configPath", "configExists", "configBytes",
-//   "configValid", "portableMode", "logPath" }
+//   "configValid", "portableMode", "logPath", "effectsInstalled" }
 BRIDGE_API const char* magpie_bridge_status_json(void);
+
+// ---------------------------------------------------------------------------
+// Effect catalog / picker modules (slim distribution).
+//
+// Slim exposes two user-facing effect modules: frame generation (补帧) and
+// general-purpose upscaling (通用). Antialiasing (抗锯齿) and sharpening
+// (锐化细节) stay available as purpose interfaces for effects and hosts.
+// ---------------------------------------------------------------------------
+
+// Returns the localized effect catalog snapshot as JSON. `language` accepts
+// "zh-Hans" or "en-US"; null/unknown falls back to the system UI language
+// (Chinese -> zh-Hans, otherwise en-US). Snapshot shape:
+// {
+//   "abiVersion": 1, "language": "zh-Hans",
+//   "effectsDirectory": "<exe dir>/effects", "installedCount": N,
+//   "categories": [{ "id", "name", "description", "interface", "installedCount", "subcategories": [] }],
+//   "modules": [{ "id": "frame"|"upscale", "name", "description",
+//                 "effects": [{ "id", "name", "summary", "details", "level",
+//                               "recommendation", "purposes": [], "installed", "nvidiaRtx" }] }],
+//   "interfaces": [{ "id": "antialiasing"|"sharpen", "name", "description",
+//                    "purposes": [], "subcategories": [] }]
+// }
+// The catalog text is embedded in the DLL; the installed flag comes from a
+// fresh scan of `<exe dir>/effects/**/*.hlsl` on every call. Returns null
+// before initialization or when the embedded catalog resource is missing.
+BRIDGE_API const char* magpie_bridge_effects_json(const char* language);
 
 #ifdef __cplusplus
 }

@@ -52,6 +52,7 @@ type ReadConfigFn = unsafe extern "system" fn() -> *const u8;
 type ValidateConfigFn = unsafe extern "system" fn(*const u8) -> bool;
 type WriteConfigFn = unsafe extern "system" fn(*const u8) -> bool;
 type StatusJsonFn = unsafe extern "system" fn() -> *const u8;
+type EffectsJsonFn = unsafe extern "system" fn(*const u8) -> *const u8;
 
 struct Bridge {
     _library: windows_dll::LoadedLibrary,
@@ -63,6 +64,7 @@ struct Bridge {
     validate_config: ValidateConfigFn,
     write_config: WriteConfigFn,
     status_json: StatusJsonFn,
+    effects_json: EffectsJsonFn,
 }
 
 // Minimal LoadLibraryW/GetProcAddress wrapper so the host stays free of any
@@ -144,6 +146,7 @@ fn resolve() -> Result<&'static Bridge, BridgeError> {
         let validate_config: ValidateConfigFn = symbol!("magpie_bridge_validate_config", ValidateConfigFn);
         let write_config: WriteConfigFn = symbol!("magpie_bridge_write_config", WriteConfigFn);
         let status_json: StatusJsonFn = symbol!("magpie_bridge_status_json", StatusJsonFn);
+        let effects_json: EffectsJsonFn = symbol!("magpie_bridge_effects_json", EffectsJsonFn);
 
         Ok(Bridge {
             _library: library,
@@ -155,6 +158,7 @@ fn resolve() -> Result<&'static Bridge, BridgeError> {
             validate_config,
             write_config,
             status_json,
+            effects_json,
         })
     })
     .as_ref()
@@ -235,6 +239,15 @@ pub fn write_config(json: &str) -> bool {
     let mut with_nul = json.as_bytes().to_vec();
     with_nul.push(0);
     unsafe { (bridge.write_config)(with_nul.as_ptr()) }
+}
+
+/// Returns the localized effect catalog snapshot (slim modules + interfaces).
+pub fn effects_json(language: &str) -> Option<String> {
+    let bridge = resolve().ok()?;
+    let mut with_nul = language.as_bytes().to_vec();
+    with_nul.push(0);
+    let raw = unsafe { (bridge.effects_json)(with_nul.as_ptr()) };
+    take_string(bridge, raw)
 }
 
 /// Parses magpie_bridge_status_json into a typed snapshot.

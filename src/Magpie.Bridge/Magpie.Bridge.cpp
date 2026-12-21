@@ -41,6 +41,8 @@
 #include <wil/win32_helpers.h>
 
 #include <rapidjson/document.h>
+#include <rapidjson/stringbuffer.h>
+#include <rapidjson/writer.h>
 
 #include "CommonSharedConstants.h"
 #include "Logger.h"
@@ -265,6 +267,235 @@ bool JsonEscapeTo(std::string& out, std::string_view text) {
 	return true;
 }
 
+// ---------------------------------------------------------------------------
+// Effect catalog snapshot (slim modules + purpose interfaces)
+// ---------------------------------------------------------------------------
+
+HMODULE BridgeModule() noexcept {
+	static const int anchor = 0;
+	HMODULE module = nullptr;
+	GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+		reinterpret_cast<LPCWSTR>(&anchor), &module);
+	return module;
+}
+
+std::pair<const char*, DWORD> LoadCatalogResource(const wchar_t* name) noexcept {
+	const HMODULE module = BridgeModule();
+	if (!module) return { nullptr, 0 };
+	const HRSRC resource = FindResourceW(module, name, RT_RCDATA);
+	if (!resource) return { nullptr, 0 };
+	const DWORD size = SizeofResource(module, resource);
+	const HGLOBAL loaded = LoadResource(module, resource);
+	const char* bytes = loaded ? static_cast<const char*>(LockResource(loaded)) : nullptr;
+	if (!bytes || !size) return { nullptr, 0 };
+	return { bytes, size };
+}
+
+std::string ResolveCatalogLanguage(const char* language) {
+	if (language) {
+		std::string lower;
+		for (const char* p = language; *p; ++p) {
+			const char c = *p;
+			lower += (c >= 'A' && c <= 'Z') ? char(c - 'A' + 'a') : c;
+		}
+		if (lower.starts_with("zh")) return "zh-Hans";
+		if (lower.starts_with("en")) return "en-US";
+	}
+	const LANGID langId = GetUserDefaultUILanguage();
+	return PRIMARYLANGID(langId) == LANG_CHINESE ? "zh-Hans" : "en-US";
+}
+
+// 扫描 <exe>/effects/**/*.hlsl，返回形如 "NvidiaVFX\VFG" 的效果 ID 列表（已排序去重）
+std::vector<std::string> ScanInstalledEffects(const fs::path& directory) {
+	std::vector<std::string> ids;
+	std::error_code ec;
+	if (!fs::is_directory(directory, ec)) return ids;
+	try {
+		for (const auto& entry : fs::recursive_directory_iterator(
+				directory, fs::directory_options::skip_permission_denied)) {
+			std::error_code fileEc;
+			if (!entry.is_regular_file(fileEc) || fileEc) continue;
+			if (entry.path().extension() != L".hlsl") continue;
+			std::error_code relEc;
+			const fs::path rel = fs::relative(entry.path(), directory, relEc);
+			if (relEc) continue;
+			const std::wstring relWide = rel.generic_wstring();
+			std::string id = WideToUtf8(relWide.c_str(), relWide.size());
+			if (id.size() <= 5) continue;
+			id.resize(id.size() - 5);
+			for (char& c : id) if (c == '/') c = '\\';
+			ids.push_back(std::move(id));
+		}
+	} catch (...) {
+	}
+	std::sort(ids.begin(), ids.end());
+	ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+	return ids;
+}
+
+std::string_view JsonString(const rapidjson::Value& obj, const char* key) {
+	if (!obj.IsObject()) return {};
+	const auto it = obj.FindMember(key);
+	if (it == obj.MemberEnd() || !it->value.IsString()) return {};
+	return { it->value.GetString(), it->value.GetStringLength() };
+}
+
+void AddJsonString(rapidjson::Value& obj, const char* key, std::string_view value,
+	rapidjson::Document::AllocatorType& alloc) {
+	rapidjson::Value k(key, alloc);
+	rapidjson::Value v;
+	if (value.empty()) {
+		v.SetString("", 0, alloc);
+	} else {
+		v.SetString(value.data(), (rapidjson::SizeType)value.size(), alloc);
+	}
+	obj.AddMember(k, v, alloc);
+}
+
+rapidjson::Value BuildSubcategories(const rapidjson::Value& category,
+	rapidjson::Document::AllocatorType& alloc) {
+	rapidjson::Value subs(rapidjson::kArrayType);
+	const auto it = category.FindMember("subcategories");
+	if (it == category.MemberEnd() || !it->value.IsArray()) return subs;
+	for (const auto& sub : it->value.GetArray()) {
+		if (!sub.IsObject()) continue;
+		rapidjson::Value item(rapidjson::kObjectType);
+		AddJsonString(item, "name", JsonString(sub, "name"), alloc);
+		AddJsonString(item, "description", JsonString(sub, "description"), alloc);
+		subs.PushBack(item, alloc);
+	}
+	return subs;
+}
+
+std::string BuildEffectsJson(const char* language) {
+	const std::string lang = ResolveCatalogLanguage(language);
+	const auto [bytes, size] = LoadCatalogResource(
+		lang == "zh-Hans" ? L"EFFECT_CATALOG_ZH_HANS" : L"EFFECT_CATALOG_EN_US");
+	if (!bytes) return {};
+
+	std::string_view text(bytes, size);
+	if (text.starts_with("\xEF\xBB\xBF")) text.remove_prefix(3);
+	rapidjson::Document catalog;
+	catalog.Parse<rapidjson::kParseValidateEncodingFlag>(text.data(), text.size());
+	if (catalog.HasParseError() || !catalog.IsObject()) return {};
+
+	const auto categoriesIt = catalog.FindMember("categories");
+	const auto effectsIt = catalog.FindMember("effects");
+	if (categoriesIt == catalog.MemberEnd() || !categoriesIt->value.IsArray() ||
+		effectsIt == catalog.MemberEnd() || !effectsIt->value.IsArray()) {
+		return {};
+	}
+
+	const fs::path effectsDir = ExePath().parent_path() / L"effects";
+	const std::vector<std::string> installed = ScanInstalledEffects(effectsDir);
+	auto isInstalled = [&](std::string_view id) {
+		return std::binary_search(installed.begin(), installed.end(), std::string(id));
+	};
+	auto isInterfaceCategory = [](std::string_view id) {
+		return id == "antialiasing" || id == "sharpen";
+	};
+	auto isModuleCategory = [](std::string_view id) {
+		return id == "frame" || id == "upscale";
+	};
+
+	rapidjson::Document out(rapidjson::kObjectType);
+	auto& alloc = out.GetAllocator();
+	out.AddMember("abiVersion", BridgeAbiVersion, alloc);
+	AddJsonString(out, "language", lang, alloc);
+	AddJsonString(out, "effectsDirectory", PathToUtf8(effectsDir), alloc);
+	out.AddMember("installedCount", (rapidjson::SizeType)installed.size(), alloc);
+
+	rapidjson::Value categories(rapidjson::kArrayType);
+	rapidjson::Value modules(rapidjson::kArrayType);
+	rapidjson::Value interfaces(rapidjson::kArrayType);
+	for (const auto& category : categoriesIt->value.GetArray()) {
+		if (!category.IsObject()) continue;
+		const std::string_view id = JsonString(category, "id");
+		if (id.empty()) continue;
+		const std::string_view name = JsonString(category, "name");
+		const std::string_view description = JsonString(category, "description");
+		const bool isInterface = isInterfaceCategory(id);
+
+		// 已安装计数：目录中该分类下实际存在 hlsl 的效果数
+		rapidjson::SizeType categoryInstalled = 0;
+		for (const auto& effect : effectsIt->value.GetArray()) {
+			if (JsonString(effect, "category") == id && isInstalled(JsonString(effect, "id"))) {
+				++categoryInstalled;
+			}
+		}
+
+		rapidjson::Value cat(rapidjson::kObjectType);
+		AddJsonString(cat, "id", id, alloc);
+		AddJsonString(cat, "name", name, alloc);
+		AddJsonString(cat, "description", description, alloc);
+		cat.AddMember("interface", isInterface, alloc);
+		cat.AddMember("installedCount", categoryInstalled, alloc);
+		rapidjson::Value subcategories = BuildSubcategories(category, alloc);
+		cat.AddMember("subcategories", subcategories, alloc);
+		categories.PushBack(cat, alloc);
+
+		if (isModuleCategory(id)) {
+			rapidjson::Value module(rapidjson::kObjectType);
+			AddJsonString(module, "id", id, alloc);
+			AddJsonString(module, "name", name, alloc);
+			AddJsonString(module, "description", description, alloc);
+			rapidjson::Value moduleEffects(rapidjson::kArrayType);
+			for (const auto& effect : effectsIt->value.GetArray()) {
+				if (!effect.IsObject() || JsonString(effect, "category") != id) continue;
+				const std::string_view effectId = JsonString(effect, "id");
+				if (effectId.empty()) continue;
+				rapidjson::Value item(rapidjson::kObjectType);
+				AddJsonString(item, "id", effectId, alloc);
+				AddJsonString(item, "name", JsonString(effect, "name"), alloc);
+				AddJsonString(item, "summary", JsonString(effect, "summary"), alloc);
+				AddJsonString(item, "details", JsonString(effect, "details"), alloc);
+				AddJsonString(item, "level", JsonString(effect, "level"), alloc);
+				AddJsonString(item, "recommendation", JsonString(effect, "recommendation"), alloc);
+				rapidjson::Value purposes(rapidjson::kArrayType);
+				const auto purposesIt = effect.FindMember("purposes");
+				if (purposesIt != effect.MemberEnd() && purposesIt->value.IsArray()) {
+					for (const auto& purpose : purposesIt->value.GetArray()) {
+						if (purpose.IsString()) {
+							rapidjson::Value value;
+							value.SetString(purpose.GetString(), purpose.GetStringLength(), alloc);
+							purposes.PushBack(value, alloc);
+						}
+					}
+				}
+				item.AddMember("purposes", purposes, alloc);
+				const bool nvidiaRtx = effectId.starts_with("DLSS") ||
+					effectId.starts_with("NvidiaVFX\\") || effectId.starts_with("RTXVideo\\");
+				item.AddMember("nvidiaRtx", nvidiaRtx, alloc);
+				item.AddMember("installed", isInstalled(effectId), alloc);
+				moduleEffects.PushBack(item, alloc);
+			}
+			module.AddMember("effects", moduleEffects, alloc);
+			modules.PushBack(module, alloc);
+		} else if (isInterface) {
+			rapidjson::Value iface(rapidjson::kObjectType);
+			AddJsonString(iface, "id", id, alloc);
+			AddJsonString(iface, "name", name, alloc);
+			AddJsonString(iface, "description", description, alloc);
+			rapidjson::Value purposes(rapidjson::kArrayType);
+			rapidjson::Value purpose;
+			purpose.SetString(id.data(), (rapidjson::SizeType)id.size(), alloc);
+			purposes.PushBack(purpose, alloc);
+			iface.AddMember("purposes", purposes, alloc);
+			rapidjson::Value subcategories = BuildSubcategories(category, alloc);
+			iface.AddMember("subcategories", subcategories, alloc);
+			interfaces.PushBack(iface, alloc);
+		}
+	}
+	out.AddMember("categories", categories, alloc);
+	out.AddMember("modules", modules, alloc);
+	out.AddMember("interfaces", interfaces, alloc);
+
+	rapidjson::StringBuffer buffer;
+	rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
+	out.Accept(writer);
+	return std::string(buffer.GetString(), buffer.GetSize());
+}
+
 }
 // namespace
 
@@ -377,6 +608,17 @@ BRIDGE_API const char* magpie_bridge_status_json(void) {
 	json += state.portableMode ? "true" : "false";
 	json += ",\"logPath\":\"";
 	json += "logs/magpie.log";
-	json += "\"}";
+	json += "\",\"effectsInstalled\":";
+	json += std::to_string(ScanInstalledEffects(ExePath().parent_path() / L"effects").size());
+	json += "}";
+	return ReturnString(std::move(json));
+}
+
+BRIDGE_API const char* magpie_bridge_effects_json(const char* language) {
+	BridgeState& state = State();
+	std::lock_guard lock(state.mutex);
+	if (!state.initialized) return nullptr;
+	std::string json = BuildEffectsJson(language);
+	if (json.empty()) return nullptr;
 	return ReturnString(std::move(json));
 }

@@ -1,0 +1,4 @@
+#include <winresrc.h>
+
+EFFECT_CATALOG_ZH_HANS RCDATA "../Magpie/EffectCatalog/zh-Hans.json"
+EFFECT_CATALOG_EN_US   RCDATA "../Magpie/EffectCatalog/en-US.json"

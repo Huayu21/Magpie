@@ -8,3 +8,4 @@ EXPORTS
 	magpie_bridge_validate_config
 	magpie_bridge_write_config
 	magpie_bridge_status_json
+	magpie_bridge_effects_json

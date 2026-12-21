@@ -4540,4 +4540,22 @@ Saved {0}, but {1} could not be saved. Open details to inspect why.</value></dat
   <data name="Profile_DestAlignment_Edges_GroupTip" xml:space="preserve">
     <value>When fullscreen output does not fill the screen, aligns the image to the chosen edge or corner.</value>
   </data>
+  <data name="EffectParam_FrayxelFG_Frayxel_FrameGeneration_multiplier_Label" xml:space="preserve">
+    <value>Frame Multiplier</value>
+  </data>
+  <data name="EffectParam_FrayxelFG_Frayxel_FrameGeneration_multiplier_Description" xml:space="preserve">
+    <value>Number of generated frames inserted between each real frame (2x-6x).</value>
+  </data>
+  <data name="EffectParam_FrayxelFG_Frayxel_FrameGeneration_shaderVariant_Label" xml:space="preserve">
+    <value>Shader Variant</value>
+  </data>
+  <data name="EffectParam_FrayxelFG_Frayxel_FrameGeneration_shaderVariant_Description" xml:space="preserve">
+    <value>Standard favors quality; Performance favors frame rate.</value>
+  </data>
+  <data name="EffectParam_FrayxelFG_Frayxel_FrameGeneration_shaderVariant_Option_0" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="EffectParam_FrayxelFG_Frayxel_FrameGeneration_shaderVariant_Option_1" xml:space="preserve">
+    <value>Performance</value>
+  </data>
 </root>

@@ -1,0 +1,203 @@
+import { Theme } from "theme.slint";
+import { ScrollView } from "std-widgets.slint";
+import { Card, GhostButton, Pill } from "widgets.slint";
+import { IconLayers } from "icons.slint";
+
+// One effect entry rendered inside a slim module card (frame / upscale).
+export struct EffectCard {
+    id: string,
+    name: string,
+    summary: string,
+    module: string,
+    level: string,
+    recommendation: string,
+    installed: bool,
+    nvidia: bool,
+}
+
+// Slim scaling modes page. The bridge snapshot lists only two user-facing
+// modules (补帧 / 通用); antialiasing and sharpening remain purpose interfaces.
+export component ScalingModesPage inherits Rectangle {
+    in property <bool> zh: true;
+    in property <[EffectCard]> effects: [];
+    callback back();
+
+    background: transparent;
+
+    ScrollView {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+
+        VerticalLayout {
+            padding-left: 24px;
+            padding-right: 24px;
+            padding-top: 4px;
+            padding-bottom: 24px;
+            spacing: 16px;
+
+            Card {
+                HorizontalLayout {
+                    padding: 28px;
+                    spacing: 20px;
+                    cross-axis-alignment: start;
+
+                    Rectangle {
+                        width: 48px;
+                        height: 48px;
+                        border-radius: 14px;
+                        background: Theme.accent-soft;
+                        border-width: 1px;
+                        border-color: Theme.accent-line;
+                        IconLayers { x: 12px; y: 12px; width: 24px; height: 24px; color: Theme.accent; }
+                    }
+
+                    VerticalLayout {
+                        spacing: 8px;
+                        horizontal-stretch: 1;
+
+                        Text { text: root.zh ? "缩放模式" : "Scaling modes"; color: Theme.text; font-size: 20px; font-weight: 700; }
+                        Text {
+                            text: root.zh
+                                ? "效果器仅保留「补帧」与「通用」两个模块，抗锯齿与锐化细节作为用途接口保留。补帧模块包含 DLSS、XeSS、FSR3、Frayxel 与 NVIDIA VFX VFG。"
+                                : "The effect picker keeps only the Frame generation and General purpose modules; Anti-aliasing and Sharpening stay as purpose interfaces. Frame generation covers DLSS, XeSS, FSR3, Frayxel and NVIDIA VFX VFG.";
+                            color: Theme.text-2;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+                        Rectangle { height: 6px; }
+                        HorizontalLayout {
+                            height: 36px;
+                            spacing: 10px;
+                            GhostButton { text: root.zh ? "返回主页" : "Back to home"; width: 120px; clicked => { root.back(); } }
+                        }
+                    }
+                }
+            }
+
+            // ---- 补帧 / Frame generation module ----
+            Card {
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 10px;
+
+                    HorizontalLayout {
+                        spacing: 10px;
+                        cross-axis-alignment: center;
+                        Text {
+                            text: root.zh ? "补帧" : "Frame generation";
+                            color: Theme.text;
+                            font-size: 15px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                        }
+                        Pill { text: root.zh ? "模块" : "Module"; accent: true; width: 52px; }
+                    }
+
+                    for card in root.effects : Rectangle {
+                        visible: card.module == "frame";
+                        height: 58px;
+                        border-radius: Theme.radius-m;
+                        background: Theme.card-2;
+
+                        HorizontalLayout {
+                            padding-left: 14px;
+                            padding-right: 14px;
+                            spacing: 8px;
+                            cross-axis-alignment: center;
+
+                            VerticalLayout {
+                                spacing: 2px;
+                                horizontal-stretch: 1;
+                                Text { text: card.name; color: Theme.text; font-size: 13px; font-weight: 600; overflow: elide; }
+                                Text { text: card.summary; color: Theme.text-2; font-size: 11px; overflow: elide; }
+                            }
+                            if card.nvidia : Pill { text: "NVIDIA RTX"; width: 76px; }
+                            if card.recommendation != "" : Pill { text: card.recommendation; width: 86px; }
+                            Pill {
+                                text: card.installed ? (root.zh ? "已安装" : "Installed") : (root.zh ? "未安装" : "Missing");
+                                accent: card.installed;
+                                width: 64px;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---- 通用 / General purpose module ----
+            Card {
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 10px;
+
+                    HorizontalLayout {
+                        spacing: 10px;
+                        cross-axis-alignment: center;
+                        Text {
+                            text: root.zh ? "通用" : "General purpose";
+                            color: Theme.text;
+                            font-size: 15px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                        }
+                        Pill { text: root.zh ? "模块" : "Module"; accent: true; width: 52px; }
+                    }
+
+                    for card in root.effects : Rectangle {
+                        visible: card.module == "upscale";
+                        height: 58px;
+                        border-radius: Theme.radius-m;
+                        background: Theme.card-2;
+
+                        HorizontalLayout {
+                            padding-left: 14px;
+                            padding-right: 14px;
+                            spacing: 8px;
+                            cross-axis-alignment: center;
+
+                            VerticalLayout {
+                                spacing: 2px;
+                                horizontal-stretch: 1;
+                                Text { text: card.name; color: Theme.text; font-size: 13px; font-weight: 600; overflow: elide; }
+                                Text { text: card.summary; color: Theme.text-2; font-size: 11px; overflow: elide; }
+                            }
+                            if card.nvidia : Pill { text: "NVIDIA RTX"; width: 76px; }
+                            if card.recommendation != "" : Pill { text: card.recommendation; width: 86px; }
+                            Pill {
+                                text: card.installed ? (root.zh ? "已安装" : "Installed") : (root.zh ? "未安装" : "Missing");
+                                accent: card.installed;
+                                width: 64px;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---- Retained purpose interfaces ----
+            Card {
+                HorizontalLayout {
+                    padding: 18px;
+                    spacing: 12px;
+                    cross-axis-alignment: center;
+                    Rectangle {
+                        width: 6px;
+                        height: 6px;
+                        border-radius: 3px;
+                        background: Theme.accent;
+                        vertical-stretch: 0;
+                    }
+                    Text {
+                        text: root.zh
+                            ? "保留接口：抗锯齿（空间／时序）与锐化细节。效果可通过 purposes 声明这些用途，由桥 API 的 interfaces 字段暴露。"
+                            : "Retained interfaces: Anti-aliasing (Spatial / Temporal) and Sharpening. Effects may declare these purposes; the bridge API exposes them in its interfaces field.";
+                        color: Theme.text-3;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                        horizontal-stretch: 1;
+                    }
+                }
+            }
+        }
+    }
+}

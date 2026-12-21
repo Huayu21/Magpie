@@ -404,17 +404,30 @@ void ScalingModesPage::_BuildEffectPicker() {
 		PickerString(L"EffectPicker_AdvancedDescription"), -1, false);
 	addCategory(PickerString(L"EffectPicker_All"), L"", L"",
 		PickerString(L"EffectPicker_AllDescription"), -1, false);
-	addDivider();
+	// Slim picker: only modules with installed effects are listed. Purpose-only
+	// interfaces (antialiasing, sharpen) stay in the catalog without a nav row.
+	bool addedCatalogCategory = false;
 	for (const auto &category : catalog.Categories()) {
+		const auto count = std::ranges::count_if(_pickerEntries, [&](const auto &effect) {
+			return MatchesEffectCategory(effect, category.id, L"");
+		});
+		if (!count) continue;
+		if (!addedCatalogCategory) addDivider();
+		addedCatalogCategory = true;
 		const int parent = int(_pickerCategories.size());
 		addCategory(category.name, category.id, L"", category.description, -1,
 					!category.subcategories.empty());
 		for (const auto &[name, description] : category.subcategories)
 			addCategory(name, category.id, name, description, parent, false);
 	}
-	addDivider();
-	addCategory(PickerString(L"EffectPicker_CustomCategory"), L"custom", L"",
-		PickerString(L"EffectPicker_CustomCategoryDescription"), -1, false);
+	const auto customCount = std::ranges::count_if(_pickerEntries, [](const auto &effect) {
+		return effect.category == L"custom";
+	});
+	if (customCount) {
+		addDivider();
+		addCategory(PickerString(L"EffectPicker_CustomCategory"), L"custom", L"",
+			PickerString(L"EffectPicker_CustomCategoryDescription"), -1, false);
+	}
 	_pickerCategoryScroll = PickerScroll(categories);
 	_pickerCategoryPane.Child(_pickerCategoryScroll);
 	Grid right;

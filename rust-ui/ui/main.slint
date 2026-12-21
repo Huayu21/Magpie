@@ -2,6 +2,7 @@ import { Theme } from "theme.slint";
 import { NavItem, CaptionButton } from "widgets.slint";
 import { IconBolt } from "icons.slint";
 import { HomePage } from "page_home.slint";
+import { ScalingModesPage, EffectCard } from "page_scaling_modes.slint";
 import { PlaceholderPage } from "page_placeholder.slint";
 import { SettingsPage } from "page_settings.slint";
 
@@ -24,6 +25,8 @@ export component AppWindow inherits Window {
     in property <bool> bridge-ok: false;
     in property <string> bridge-line: "";
     in property <string> status-json: "";
+    // Effect catalog snapshot (modules 补帧 / 通用) for the scaling modes page.
+    in property <[EffectCard]> effect-cards: [];
 
     title: "Magpie";
     // Initial window size (1000x680 DIPs). Slint rejects `min-width`/`min-height`
@@ -255,18 +258,14 @@ export component AppWindow inherits Window {
                             navigate(p) => { root.page = p; }
                         }
 
-                        PlaceholderPage {
+                        ScalingModesPage {
                             x: 0;
                             y: 0;
                             width: parent.width;
                             height: parent.height;
                             visible: root.page == 1;
                             zh: root.zh;
-                            kind: 1;
-                            title: root.zh ? "缩放模式" : "Scaling modes";
-                            description: root.zh
-                                ? "管理补帧缩放模式：选择 DLSS / XeSS / FSR3 / Frayxel 补帧后端并调整效果链与参数。"
-                                : "Manage scaling modes: pick a DLSS / XeSS / FSR3 / Frayxel frame generation backend and tune its effect chain and parameters.";
+                            effects: root.effect-cards;
                             back => { root.page = 0; }
                         }
 

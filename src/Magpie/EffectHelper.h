@@ -9,6 +9,8 @@ struct EffectHelper {
 		if (fullName == L"XeSSFG\\XeSS_FrameGeneration") return L"XeSS FrameGeneration";
 		if (fullName == L"FSR3FG\\FSR3_FrameGeneration") return L"FSR3 FrameGeneration";
 		if (fullName == L"FrayxelFG\\Frayxel_FrameGeneration") return L"Frayxel FrameGeneration";
+		if (fullName == L"NvidiaVFX\\VFG") return L"Nvidia VFX VFG";
+		if (fullName == L"NvidiaVFX\\Upscale") return L"Nvidia VFX Upscale";
 		size_t delimPos = fullName.find_last_of(L'\\');
 		return delimPos != std::wstring::npos ? fullName.substr(delimPos + 1) : fullName;
 	}

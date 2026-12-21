@@ -1,0 +1,936 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-21",
+  "scope": "Slim distribution effect catalog: frame generation (补帧) and general-purpose upscaling (通用) modules; antialiasing and sharpening remain as purpose interfaces.",
+  "categories": [
+    {
+      "id": "frame",
+      "zh-Hans": {
+        "name": "补帧",
+        "description": "为画面生成中间帧，提升运动流畅度。按显卡与游戏选择 DLSS、XeSS、FSR3、Frayxel 或 NVIDIA VFX VFG 补帧后端。",
+        "subcategories": []
+      },
+      "en-US": {
+        "name": "Frame generation",
+        "description": "Generate intermediate frames for smoother motion. Choose DLSS, XeSS, FSR3, Frayxel or NVIDIA VFX VFG frame generation for your GPU and game.",
+        "subcategories": []
+      }
+    },
+    {
+      "id": "upscale",
+      "zh-Hans": {
+        "name": "通用",
+        "description": "通用放大与超分辨率效果：Bicubic、Bilinear、Lanczos、Nearest 与 NVIDIA VFX Upscale。",
+        "subcategories": []
+      },
+      "en-US": {
+        "name": "General purpose",
+        "description": "General-purpose upscaling and super-resolution: Bicubic, Bilinear, Lanczos, Nearest and NVIDIA VFX Upscale.",
+        "subcategories": []
+      }
+    },
+    {
+      "id": "antialiasing",
+      "zh-Hans": {
+        "name": "抗锯齿",
+        "description": "平滑阶梯状边缘；空间方案处理当前帧，时序方案结合连续帧。",
+        "subcategories": [
+          {
+            "name": "空间",
+            "description": "直接平滑当前画面的轮廓，适合先尝试的游戏抗锯齿。处理同时会柔化部分文字与细线。"
+          },
+          {
+            "name": "时序",
+            "description": "结合帧历史处理细线与斜边；属于实验方案，运动边缘可能产生重影。"
+          }
+        ]
+      },
+      "en-US": {
+        "name": "Anti-aliasing",
+        "description": "Smooth stair-step edges using the current frame or consecutive frames.",
+        "subcategories": [
+          {
+            "name": "Spatial",
+            "description": "Smooth outlines in the current image as a starting point for game anti-aliasing. Processing also softens some text and thin lines."
+          },
+          {
+            "name": "Temporal",
+            "description": "Use frame history to process thin lines and diagonals. Experimental methods can produce ghosting at moving edges."
+          }
+        ]
+      }
+    },
+    {
+      "id": "sharpen",
+      "zh-Hans": {
+        "name": "锐化细节",
+        "description": "增强边缘与局部对比，让偏软的画面更清楚。",
+        "subcategories": []
+      },
+      "en-US": {
+        "name": "Sharpening",
+        "description": "Enhance edges and local contrast to clarify soft images.",
+        "subcategories": []
+      }
+    }
+  ],
+  "families": [
+    {
+      "id": "xessfg",
+      "zh-Hans": {
+        "name": "XeSS Frame Generation",
+        "summary": "Intel XeSS 补帧家族：固定 2× 补帧，支持任意 D3D12 显卡（AMD / NVIDIA / Intel），支持原生 HDR。"
+      },
+      "en-US": {
+        "name": "XeSS Frame Generation",
+        "summary": "Intel XeSS Frame Generation family: fixed 2x frame generation for any D3D12 GPU (AMD / NVIDIA / Intel) with native HDR support."
+      }
+    }
+  ],
+  "subfamilies": [],
+  "effects": [
+    {
+      "id": "DLSSFG\\DLSS_FrameGeneration",
+      "category": "frame",
+      "purposes": [
+        "frame"
+      ],
+      "family": null,
+      "subfamily": null,
+      "level": "advanced",
+      "source": {
+        "path": "src/Effects/DLSSFG/DLSS_FrameGeneration.hlsl",
+        "sha256": "8243ee9767f1d45a2923453fc794d4a276ef698372baaef886008166eed8b08c",
+        "output": {
+          "WIDTH": "INPUT_WIDTH",
+          "HEIGHT": "INPUT_HEIGHT"
+        },
+        "passCount": 1,
+        "parameters": [
+          {
+            "name": "multiplier",
+            "type": "int",
+            "label": "Frame Multiplier",
+            "default": "2",
+            "min": "2",
+            "max": "4",
+            "step": "1",
+            "options": []
+          },
+          {
+            "name": "renderPreset",
+            "type": "int",
+            "label": "Render Preset",
+            "default": "0",
+            "options": [
+              "0 Auto (Default)",
+              "1 A (Standard)",
+              "2 B (UI Recomposition - No Effect)",
+              "3 C (Performance Mode)"
+            ]
+          },
+          {
+            "name": "opticalFlowMethod",
+            "type": "int",
+            "label": "Optical Flow Method",
+            "default": "0",
+            "options": [
+              "0 None",
+              "1 AMDOF",
+              "2 NVOF"
+            ]
+          },
+          {
+            "name": "amdOpticalFlowMode",
+            "type": "int",
+            "label": "OF Quality",
+            "default": "1",
+            "options": [
+              "0 Performance",
+              "1 Quality",
+              "2 Higher Quality"
+            ]
+          },
+          {
+            "name": "nvidiaOpticalFlowQuality",
+            "type": "int",
+            "label": "OF Quality",
+            "default": "2",
+            "options": [
+              "1 Performance",
+              "2 Balanced (Recommended)",
+              "3 Quality",
+              "4 High Quality (High Cost)",
+              "5 Highest Quality (Very High Cost)"
+            ]
+          }
+        ],
+        "includes": []
+      },
+      "review": {
+        "status": "source-reviewed",
+        "recommendationBasis": "complexity-or-experimental-integration",
+        "runtimeEvidence": [
+          "src/Magpie.Core/HdrEffectBoundary.cpp",
+          "src/Magpie.Core/NativeEffectBackendFactory.cpp",
+          "src/Magpie.Core/GroupBHdrRoutes.cpp",
+          "src/Magpie.Core/Renderer.cpp",
+          "src/Magpie.Core/include/FramePacingOptions.h",
+          "src/Magpie.Core/DLSSFrameGenerator.cpp",
+          "src/Magpie.Core/EffectProtocolCatalogC.h"
+        ],
+        "externalReferences": [],
+        "notVerified": [
+          "target-content-image-quality",
+          "hardware-performance",
+          "native-sdk-runtime"
+        ],
+        "copyReviewedOn": "2026-12-21",
+        "copyDisposition": "revised",
+        "copyScope": "Slim catalog: frame generation / general-purpose modules only; antialiasing and sharpening retained as purpose interfaces.",
+        "runtimeEvidenceSha256": {
+          "src/Magpie.Core/HdrEffectBoundary.cpp": "75f166cd9c3c9cddf931b499f445f76c353d51000d1df36894f819a01809a8eb",
+          "src/Magpie.Core/NativeEffectBackendFactory.cpp": "b9278bb600bee3679796534ec362d1d3c3304b6e328ed4cb16d0d1f4dd6b3996",
+          "src/Magpie.Core/GroupBHdrRoutes.cpp": "7ba7596c29eff83a24d6cf2113387756b22952dd9a30735415433a60e108c9ba",
+          "src/Magpie.Core/Renderer.cpp": "26fdc3cf901183aef79c6616d82163f022d6fc9725f72df73a2b8e7f6a077384",
+          "src/Magpie.Core/include/FramePacingOptions.h": "a2706ceaa17b802bfe5e31f489c8af288b5dd9af5765ec9e5b608e9e01764808",
+          "src/Magpie.Core/DLSSFrameGenerator.cpp": "5b90d5531d23e96ac945551524999e070309e6d7cc37de651bee1efea8cd2c85",
+          "src/Magpie.Core/EffectProtocolCatalogC.h": "6fbcc48a5621ba9787a1e75623aa431f30c85b511d093a630a2e9f75f4bce097"
+        }
+      },
+      "zh-Hans": {
+        "name": "DLSS FrameGeneration",
+        "subcategory": "",
+        "summary": "在连续画面之间补帧，可选 2×～4× 倍率。",
+        "details": "生成中间帧，让游戏与视频的运动呈现更连贯，保持画面尺寸。先选 2×，并在“帧率与刷新”中设置基础帧率。需要支持相应倍率的 NVIDIA 渲染 GPU、驱动与随附兼容运行库；切换渲染显卡后需重启 Magpie。模型预设可选自动、A、B、C，默认自动；修改后重新启动缩放。硬件与 HDR：仅限 NVIDIA RTX 40/50 系列显卡，支持原生 HDR。",
+        "search": "DLSSFG\\DLSS_FrameGeneration DLSS FrameGeneration 在连续画面之间补帧，可选 2×～4× 倍率。 生成中间帧，让游戏与视频的运动呈现更连贯，保持画面尺寸。先选 2×，并在“帧率与刷新”中设置基础帧率。需要支持相应倍率的 NVIDIA 渲染 GPU、驱动与随附兼容运行库；切换渲染显卡后需重启 Magpie。 模型预设可选自动、A、B、C，默认自动；修改后重新启动缩放。 AMD 光流 更高质量"
+      },
+      "en-US": {
+        "name": "DLSS FrameGeneration",
+        "subcategory": "",
+        "summary": "Generates intermediate frames at selectable 2x–4x multipliers.",
+        "details": "Adds intermediate frames for smoother motion in games and video while keeping the image size. Start at 2x and set the base frame rate in Frame rate and refresh. Requires an NVIDIA rendering GPU supporting the chosen multiplier, a suitable driver, and the bundled compatibility runtime. Restart Magpie after changing the rendering GPU. Model Preset offers Auto, A, B and C, with Auto as the default. Restart scaling after changing it. Hardware & HDR: NVIDIA RTX 40/50 series GPUs only, native HDR supported.",
+        "search": "DLSSFG\\DLSS_FrameGeneration DLSS FrameGeneration Generates intermediate frames at selectable 2x–4x multipliers. Adds intermediate frames for smoother motion in games and video while keeping the image size. Start at 2x and set the base frame rate in Frame rate and refresh. Requires an NVIDIA rendering GPU supporting the chosen multiplier, a suitable driver, and the bundled compatibility runtime. Restart Magpie after changing the rendering GPU. Model Preset offers Auto, A, B and C, with Auto as the default. Restart scaling after changing it. AMD optical flow Higher Quality"
+      }
+    },
+    {
+      "id": "XeSSFG\\XeSS_FrameGeneration",
+      "category": "frame",
+      "purposes": [
+        "frame"
+      ],
+      "family": "xessfg",
+      "subfamily": null,
+      "level": "advanced",
+      "source": {
+        "path": "src/Effects/XeSSFG/XeSS_FrameGeneration.hlsl",
+        "sha256": "a471997157042634c8517f4e343da01a281a51745911778ed4ab4070e13b269b",
+        "output": {
+          "WIDTH": "INPUT_WIDTH",
+          "HEIGHT": "INPUT_HEIGHT"
+        },
+        "passCount": 1,
+        "parameters": [
+          {
+            "name": "multiplier",
+            "type": "int",
+            "label": "Frame Multiplier",
+            "default": "2",
+            "min": "2",
+            "max": "4",
+            "step": "1",
+            "options": []
+          },
+          {
+            "name": "opticalFlowMethod",
+            "type": "int",
+            "label": "Optical Flow Method",
+            "default": "1",
+            "options": [
+              "0 None",
+              "1 AMDOF",
+              "2 NVOF"
+            ]
+          },
+          {
+            "name": "amdOpticalFlowMode",
+            "type": "int",
+            "label": "OF Quality",
+            "default": "1",
+            "options": [
+              "0 Performance",
+              "1 Quality",
+              "2 Higher Quality"
+            ]
+          },
+          {
+            "name": "nvidiaOpticalFlowQuality",
+            "type": "int",
+            "label": "OF Quality",
+            "default": "2",
+            "options": [
+              "1 Performance",
+              "2 Balanced (Recommended)",
+              "3 Quality",
+              "4 High Quality (High Cost)",
+              "5 Highest Quality (Very High Cost)"
+            ]
+          }
+        ],
+        "includes": []
+      },
+      "review": {
+        "status": "source-reviewed",
+        "recommendationBasis": "complexity-or-experimental-integration",
+        "runtimeEvidence": [
+          "src/Magpie.Core/HdrEffectBoundary.cpp",
+          "src/Magpie.Core/Renderer.cpp",
+          "src/Magpie.Core/include/FramePacingOptions.h",
+          "src/Magpie.Core/XeSSFGPresenter.cpp",
+          "src/Magpie.Core/XeSSFGCompatibility.h"
+        ],
+        "externalReferences": [
+          "https://github.com/intel/xess/blob/main/doc/xess_fg_developer_guide_english.md"
+        ],
+        "notVerified": [
+          "target-content-image-quality",
+          "hardware-performance",
+          "native-sdk-runtime"
+        ],
+        "copyReviewedOn": "2026-12-21",
+        "copyDisposition": "revised",
+        "copyScope": "Slim catalog: frame generation / general-purpose modules only; antialiasing and sharpening retained as purpose interfaces.",
+        "runtimeEvidenceSha256": {
+          "src/Magpie.Core/HdrEffectBoundary.cpp": "75f166cd9c3c9cddf931b499f445f76c353d51000d1df36894f819a01809a8eb",
+          "src/Magpie.Core/Renderer.cpp": "26fdc3cf901183aef79c6616d82163f022d6fc9725f72df73a2b8e7f6a077384",
+          "src/Magpie.Core/include/FramePacingOptions.h": "a2706ceaa17b802bfe5e31f489c8af288b5dd9af5765ec9e5b608e9e01764808",
+          "src/Magpie.Core/XeSSFGPresenter.cpp": "08984d8c25ec9cd92b0d9081d542219f79f6fa01775686b4fdcc9fe3d4c61a8f",
+          "src/Magpie.Core/XeSSFGCompatibility.h": "1a3d783c4049fc612e858cff7bd35ee2573617c079a43bd9f48cefe3257a22ee"
+        }
+      },
+      "zh-Hans": {
+        "name": "XeSS FrameGeneration",
+        "subcategory": "",
+        "summary": "为游戏与视频补帧，可选 2×～4× 倍率。",
+        "details": "在连续画面之间生成中间帧，让运动呈现更连贯，保持画面尺寸。可从默认 2×、AMD 光流质量档开始。需要受支持的渲染 GPU 与配套运行库；非 Intel 显卡的 3×／4× 使用本项目实验兼容路径。 硬件与 HDR：跨厂商支持任意 D3D12 显卡（AMD / NVIDIA / Intel），支持原生 HDR。",
+        "search": "XeSSFG\\XeSS_FrameGeneration XeSS FrameGeneration XeSSFG\\XeSS_FrameGeneration_x2_ZeroMV XeSSFG\\XeSS_MultiFrameGeneration_ZeroMV XeSS Frame Generation 为游戏与视频补帧，可选 2×～4× 倍率。 在连续画面之间生成中间帧，让运动呈现更连贯，保持画面尺寸。可从默认 2×、AMD 光流质量档开始。需要受支持的渲染 GPU 与配套运行库；非 Intel 显卡的 3×／4× 使用本项目实验兼容路径。 AMD 光流 更高质量"
+      },
+      "en-US": {
+        "name": "XeSS FrameGeneration",
+        "subcategory": "",
+        "summary": "Adds intermediate frames to games and video at 2x–4x multipliers.",
+        "details": "Generates intermediate frames for smoother motion while keeping the image size. Start with the default 2x multiplier and AMD optical flow at Quality. Requires a supported rendering GPU and matching runtime; 3x/4x on non-Intel GPUs uses this project’s experimental compatibility path. Hardware & HDR: cross-vendor D3D12 GPUs (AMD / NVIDIA / Intel), native HDR supported.",
+        "search": "XeSSFG\\XeSS_FrameGeneration XeSS FrameGeneration XeSSFG\\XeSS_FrameGeneration_x2_ZeroMV XeSSFG\\XeSS_MultiFrameGeneration_ZeroMV XeSS Frame Generation Adds intermediate frames to games and video at 2x–4x multipliers. Generates intermediate frames for smoother motion while keeping the image size. Start with the default 2x multiplier and AMD optical flow at Quality. Requires a supported rendering GPU and matching runtime; 3x/4x on non-Intel GPUs uses this project’s experimental compatibility path. AMD optical flow Higher Quality"
+      }
+    },
+    {
+      "id": "FSR3FG\\FSR3_FrameGeneration",
+      "category": "frame",
+      "purposes": [
+        "frame"
+      ],
+      "family": null,
+      "subfamily": null,
+      "level": "advanced",
+      "source": {
+        "path": "src/Effects/FSR3FG/FSR3_FrameGeneration.hlsl",
+        "sha256": "297fc8133122938797e79e7aaed21729bf29cfafd92317f73c53be9af6b3abfe",
+        "output": {
+          "WIDTH": "INPUT_WIDTH",
+          "HEIGHT": "INPUT_HEIGHT"
+        },
+        "passCount": 1,
+        "parameters": [
+          {
+            "name": "opticalFlowMethod",
+            "type": "int",
+            "label": "Optical Flow Method",
+            "default": "1",
+            "options": [
+              "1 AMDOF",
+              "2 NVOF"
+            ]
+          },
+          {
+            "name": "amdOpticalFlowMode",
+            "type": "int",
+            "label": "OF Quality",
+            "default": "1",
+            "options": [
+              "0 Performance",
+              "1 Quality",
+              "2 Higher Quality"
+            ]
+          },
+          {
+            "name": "nvidiaOpticalFlowQuality",
+            "type": "int",
+            "label": "OF Quality",
+            "default": "2",
+            "options": [
+              "1 Performance",
+              "2 Balanced (Recommended)",
+              "3 Quality",
+              "4 High Quality (High Cost)",
+              "5 Highest Quality (Very High Cost)"
+            ]
+          }
+        ],
+        "includes": []
+      },
+      "review": {
+        "status": "source-reviewed",
+        "recommendationBasis": "experimental-image-only-integration",
+        "runtimeEvidence": [
+          "src/Magpie.Core/FSR3FGPresenter.cpp",
+          "src/Magpie.Core/FSR3FGPolicy.h",
+          "src/Magpie.Core/Renderer.cpp",
+          "src/Magpie.Core/include/FrameGenerationParameters.h"
+        ],
+        "externalReferences": [
+          "https://gpuopen.com/manuals/fsr_sdk/techniques/frame-interpolation-api/"
+        ],
+        "notVerified": [
+          "compilation",
+          "native-sdk-runtime",
+          "target-content-image-quality",
+          "hardware-performance",
+          "HDR",
+          "VRR-display-activation"
+        ],
+        "copyReviewedOn": "2026-12-21",
+        "copyDisposition": "revised",
+        "copyScope": "Slim catalog: frame generation / general-purpose modules only; antialiasing and sharpening retained as purpose interfaces.",
+        "runtimeEvidenceSha256": {
+          "src/Magpie.Core/FSR3FGPresenter.cpp": "8052b39add3f8da65973641af24b969f45b0f15d1052172634190bf198bfec85",
+          "src/Magpie.Core/FSR3FGPolicy.h": "1c918dbae3db4180a8fdf85825de788b3da87d3346cd86913bf608cc2c840990",
+          "src/Magpie.Core/Renderer.cpp": "26fdc3cf901183aef79c6616d82163f022d6fc9725f72df73a2b8e7f6a077384",
+          "src/Magpie.Core/include/FrameGenerationParameters.h": "2cd0eb3a6839db352cdd604d2d42d5eca16ae7bb2c30c2bff89f1a42a1f27f85"
+        }
+      },
+      "zh-Hans": {
+        "name": "FSR3 FrameGeneration",
+        "subcategory": "",
+        "summary": "AMD FSR 3 固定 2× 补帧，支持原生 HDR 与 SDR，跨厂商 D3D12 显卡可用（实验性）。",
+        "details": "基于 AMD FidelityFX FSR 3 的实验性固定 2× 补帧后端（需要 x64 构建与配套运行库），通过光流运动估计在真实帧之间插入中间帧以提升流畅度。\n\n支持原生 HDR 与 SDR 链路；跨厂商兼容任意支持 D3D12 的显卡（AMD / NVIDIA / Intel）。默认推荐使用外部 AMD 光流（质量），NVIDIA 显卡也可选 NVOF；仅接受兼容清单内的搭配效果，不强制搭配 FSR 超分。",
+        "search": "FSR3FG\\FSR3_FrameGeneration FSR3_FrameGeneration FSR3FG FSR 3 FG FSR3_FrameGeneration AMD FidelityFX opticalFlowMethod Optical Flow Method 1 AMDOF 2 NVOF amdOpticalFlowMode OF Quality 0 Performance 1 Quality nvidiaOpticalFlowQuality OF Quality 1 Performance 2 Balanced (Recommended) 3 Quality 4 High Quality (High Cost) 5 Highest Quality (Very High Cost) FSR3 FrameGeneration 补帧与帧率 补帧 生成中间帧，让 SDR 画面以固定 2× 倍率补帧。 在连续画面之间生成中间帧，适合改善游戏和视频的运动连贯性，保持画面尺寸。从默认 AMDOF 质量档开始，按处理余量调整光流质量。实验性功能，需支持该功能的 x64 程序、渲染 GPU 与配套运行库；仅支持 SDR 及已适配的效果组合，画面须完整位于输出区域内。 AMD 光流 更高质量 AMD FSR 3 固定 2× 补帧，支持原生 HDR 与 SDR，跨厂商 D3D12 显卡可用（实验性）。"
+      },
+      "en-US": {
+        "name": "FSR3 FrameGeneration",
+        "subcategory": "",
+        "summary": "AMD FSR 3 fixed 2x frame generation for native HDR & SDR on D3D12 GPUs (experimental).",
+        "details": "Experimental fixed 2x frame generation backend powered by AMD FidelityFX FSR 3 (requires an x64 build and matching runtime), interpolating intermediate frames via optical flow.\n\nSupports both native HDR and SDR chains on any D3D12 GPU (AMD / NVIDIA / Intel). Start with external AMD Optical Flow (Quality), or NVOF on supported NVIDIA GPUs. Only effects on the compatibility list are accepted; FSR upscaling is optional.",
+        "search": "FSR3FG\\FSR3_FrameGeneration FSR3_FrameGeneration FSR3FG FSR 3 FG FSR3_FrameGeneration AMD FidelityFX opticalFlowMethod Optical Flow Method 1 AMDOF 2 NVOF amdOpticalFlowMode OF Quality 0 Performance 1 Quality nvidiaOpticalFlowQuality OF Quality 1 Performance 2 Balanced (Recommended) 3 Quality 4 High Quality (High Cost) 5 Highest Quality (Very High Cost) FSR3 FrameGeneration Frame generation and frame rate Frame generation Generates intermediate SDR frames at a fixed 2x multiplier. Adds intermediate frames for smoother motion in games and video while keeping the image size. Start with the default AMDOF Quality setting and adjust optical-flow quality to suit processing headroom. Experimental; requires an x64 build with this feature, a supported rendering GPU, and matching runtimes. SDR and compatible effect chains only; the image must fit entirely within the output area. AMD optical flow Higher Quality AMD FSR 3 fixed 2x frame generation for native HDR & SDR on D3D12 GPUs (experimental)."
+      }
+    },
+    {
+      "id": "FrayxelFG\\Frayxel_FrameGeneration",
+      "category": "frame",
+      "purposes": [
+        "frame"
+      ],
+      "family": null,
+      "subfamily": null,
+      "level": "advanced",
+      "source": {
+        "path": "src/Effects/FrayxelFG/Frayxel_FrameGeneration.hlsl",
+        "sha256": "10c0490d435d146b0afe4e257b1ab1477b36a74b7052f7c5d1162d7cedeccc66",
+        "output": {
+          "WIDTH": "INPUT_WIDTH",
+          "HEIGHT": "INPUT_HEIGHT"
+        },
+        "passCount": 1,
+        "parameters": [
+          {
+            "name": "multiplier",
+            "type": "int",
+            "label": "Frame Multiplier",
+            "default": "2",
+            "min": "2",
+            "max": "6",
+            "step": "1"
+          },
+          {
+            "name": "shaderVariant",
+            "type": "int",
+            "label": "Shader Variant",
+            "default": "0",
+            "options": [
+              "0 Standard",
+              "1 Performance"
+            ]
+          }
+        ],
+        "includes": []
+      },
+      "review": {
+        "status": "source-reviewed",
+        "recommendationBasis": "experimental-cross-vendor-frame-generation",
+        "runtimeEvidence": [
+          "src/Magpie.Core/FrayxelFrameGenerator.cpp",
+          "src/Magpie.Core/FrayxelFrameGenerator.h",
+          "src/Magpie.Core/include/FrameGenerationParameters.h",
+          "src/Magpie.Core/Renderer.cpp",
+          "src/Magpie.Core/include/ScalingOptions.h",
+          "src/Magpie.Core/include/StartupProgress.h"
+        ],
+        "externalReferences": [
+          "https://github.com/Huayu21/Frayxel-Frame-Generation"
+        ],
+        "notVerified": [
+          "hardware-performance",
+          "target-content-image-quality",
+          "VRR-display-activation"
+        ],
+        "copyReviewedOn": "2026-12-21",
+        "copyDisposition": "new",
+        "copyScope": "Slim frame generation module entry for the Frayxel FG 0.7.5 D3D11 SDK adapter.",
+        "runtimeEvidenceSha256": {
+          "src/Magpie.Core/FrayxelFrameGenerator.cpp": "7dd3890275c48eabcc0c8664b82c95353f834ea0b8cf82eaa2d6a8b5e2699b2b",
+          "src/Magpie.Core/FrayxelFrameGenerator.h": "322d1e2af8fd1d9d4a466be6f00a20f044ed290d0b01698dd96382330c1918c1",
+          "src/Magpie.Core/include/FrameGenerationParameters.h": "2cd0eb3a6839db352cdd604d2d42d5eca16ae7bb2c30c2bff89f1a42a1f27f85",
+          "src/Magpie.Core/Renderer.cpp": "26fdc3cf901183aef79c6616d82163f022d6fc9725f72df73a2b8e7f6a077384",
+          "src/Magpie.Core/include/ScalingOptions.h": "2cac4e2e3ac779d6d22222dcaf7b6069f052073fab6068b45a7d17443ca9aafe",
+          "src/Magpie.Core/include/StartupProgress.h": "0bc5b02487dde7baac180e5dc1ac583ac0e99c0b35433ade34972100fb008a8a"
+        }
+      },
+      "zh-Hans": {
+        "name": "Frayxel FrameGeneration",
+        "subcategory": "",
+        "summary": "Frayxel 跨厂商纯光流补帧，支持 2×–6× 倍率、SDR 与 HDR（实验性）。",
+        "details": "基于 Frayxel Frame Generation 0.7.5（D3D11 后端）的实验性补帧后端，通过纯光流在真实帧之间插入中间帧，不依赖厂商专属光流，AMD / NVIDIA / Intel 显卡均可使用。\n\n支持 2× 至 6× 倍率与标准／性能两种着色器档位；支持 SDR 与 HDR（scRGB）输入，要求 x64 构建且程序目录包含 frayxel_gpu.dll。仅接受兼容清单内的搭配效果；输入尺寸不得低于 32×32，快速运动与遮挡处可能出现伪影。",
+        "search": "FrayxelFG\\Frayxel_FrameGeneration Frayxel_FrameGeneration FrayxelFG Frayxel FG Frayxel FrameGeneration multiplier Frame Multiplier 2 3 4 5 6 shaderVariant Shader Variant 0 Standard 1 Performance 补帧 光流 跨厂商 实验性 生成中间帧 frayxel_gpu.dll Frayxel 跨厂商纯光流补帧，支持 2×–6× 倍率、SDR 与 HDR（实验性）。 基于 Frayxel Frame Generation 0.7.5（D3D11 后端）的实验性补帧后端，通过纯光流在真实帧之间插入中间帧，不依赖厂商专属光流，AMD / NVIDIA / Intel 显卡均可使用。"
+      },
+      "en-US": {
+        "name": "Frayxel FrameGeneration",
+        "subcategory": "",
+        "summary": "Frayxel cross-vendor optical-flow frame generation, 2x-6x, SDR & HDR (experimental).",
+        "details": "Experimental frame generation backend powered by Frayxel Frame Generation 0.7.5 (D3D11 backend). Pure optical flow inserts intermediate frames between real frames on any vendor GPU (AMD / NVIDIA / Intel) without vendor-specific flow.\n\nSupports 2x to 6x multipliers and Standard / Performance shader variants, with SDR and HDR (scRGB) input. Requires an x64 build and frayxel_gpu.dll next to the executable. Only effects on the compatibility list are accepted; input must be at least 32x32, and fast motion or occlusion may cause artifacts.",
+        "search": "FrayxelFG\\Frayxel_FrameGeneration Frayxel_FrameGeneration FrayxelFG Frayxel FG Frayxel FrameGeneration multiplier Frame Multiplier 2 3 4 5 6 shaderVariant Shader Variant 0 Standard 1 Performance frame generation optical flow cross-vendor experimental frayxel_gpu.dll Frayxel cross-vendor optical-flow frame generation, 2x-6x, SDR & HDR (experimental). Experimental frame generation backend powered by Frayxel Frame Generation 0.7.5 (D3D11 backend)."
+      }
+    },
+    {
+      "id": "NvidiaVFX\\VFG",
+      "category": "frame",
+      "purposes": [
+        "frame"
+      ],
+      "family": null,
+      "subfamily": null,
+      "level": "advanced",
+      "source": {
+        "path": "src/Effects/NvidiaVFX/VFG.hlsl",
+        "sha256": "4be9299ad31bea98c059700b74760dab28f1f77e96637d46f6573f86edca06a0",
+        "output": {
+          "WIDTH": "INPUT_WIDTH",
+          "HEIGHT": "INPUT_HEIGHT"
+        },
+        "passCount": 1,
+        "parameters": [
+          {
+            "name": "multiplier",
+            "type": "int",
+            "options": [],
+            "label": "Frame multiplier",
+            "default": "2",
+            "min": "2",
+            "max": "8",
+            "step": "1"
+          },
+          {
+            "name": "model",
+            "type": "int",
+            "options": [
+              {
+                "value": "0",
+                "label": "Performance"
+              },
+              {
+                "value": "1",
+                "label": "Balanced"
+              }
+            ],
+            "label": "Model",
+            "default": "1"
+          },
+          {
+            "name": "automaticShotDetection",
+            "type": "int",
+            "options": [],
+            "label": "Automatic shot detection",
+            "default": "1",
+            "min": "0",
+            "max": "1",
+            "step": "1"
+          }
+        ],
+        "includes": []
+      },
+      "review": {
+        "status": "source-reviewed",
+        "recommendationBasis": "source-capability-only",
+        "runtimeEvidence": [
+          "src/Magpie.Core/NvidiaVfxFrameGenerator.cpp",
+          "src/Magpie.Core/include/NvidiaVfxExecutionPlan.h",
+          "src/Magpie.Core/include/NvidiaVfxParameters.h",
+          "src/Magpie.Core/Renderer.cpp",
+          "src/Magpie.Core/NvidiaVfxRuntime.cpp",
+          "src/Magpie.Core/HdrEffectBoundary.cpp"
+        ],
+        "externalReferences": [
+          "https://docs.nvidia.com/maxine/vfx/1.3.0/"
+        ],
+        "notVerified": [
+          "C++ compilation",
+          "GPU feature execution",
+          "colour and performance acceptance",
+          "WinUI interaction"
+        ],
+        "copyReviewedOn": "2026-12-21",
+        "copyDisposition": "revised",
+        "copyScope": "Slim catalog: frame generation / general-purpose modules only; antialiasing and sharpening retained as purpose interfaces.",
+        "runtimeEvidenceSha256": {
+          "src/Magpie.Core/NvidiaVfxFrameGenerator.cpp": "37c4402a751086683cf1aeedd707b099da2a6a734de0b46cd145116e76a3dabb",
+          "src/Magpie.Core/include/NvidiaVfxExecutionPlan.h": "ade77872befde1a19855375cba18243d8f5438895c8a0b6cf8376c5ba60fc63e",
+          "src/Magpie.Core/include/NvidiaVfxParameters.h": "d7e192c7447ab2da701a70cee6075a09c6dc89af926cdc66ad844a9f0a4df6ac",
+          "src/Magpie.Core/Renderer.cpp": "26fdc3cf901183aef79c6616d82163f022d6fc9725f72df73a2b8e7f6a077384",
+          "src/Magpie.Core/NvidiaVfxRuntime.cpp": "7745b91f0db5b5a79fc1558ace8d11f354ab6a739a6065721dd8a797a688dce6",
+          "src/Magpie.Core/HdrEffectBoundary.cpp": "75f166cd9c3c9cddf931b499f445f76c353d51000d1df36894f819a01809a8eb"
+        }
+      },
+      "zh-Hans": {
+        "name": "Nvidia VFX VFG",
+        "subcategory": "",
+        "summary": "在视频帧之间补帧，提供 2×～8× 帧数倍率。",
+        "details": "为连续视频画面生成中间帧，让运动呈现更连贯，保持画面尺寸。可从 2×、均衡模型开始，再按处理余量调整倍率。处理 SDR 输入；需要 Windows x64、RTX 40 / 50 系列（Ada／Blackwell）的 NVIDIA 渲染 GPU 与配套 VFX 运行库。 硬件与 HDR：需要 NVIDIA RTX 40/50 系列显卡；仅支持 SDR，开启 Windows HDR 时需在前后配合「HDR → SDR」与「SDR → HDR」使用。",
+        "search": "NvidiaVFX\\VFG VFG multiplier Frame multiplier model Model Performance Balanced automaticShotDetection Automatic shot detection Nvidia VFX VFG 补帧与帧率 补帧 在视频帧之间补帧，提供 2×～8× 帧数倍率。 为连续视频画面生成中间帧，让运动呈现更连贯，保持画面尺寸。可从 2×、均衡模型开始，再按处理余量调整倍率。处理 SDR 输入；需要 Windows x64、RTX 40 / 50 系列（Ada／Blackwell）的 NVIDIA 渲染 GPU 与配套 VFX 运行库。"
+      },
+      "en-US": {
+        "name": "Nvidia VFX VFG",
+        "subcategory": "",
+        "summary": "Generates intermediate video frames at 2x–8x frame multipliers.",
+        "details": "Adds intermediate frames to continuous video for smoother motion while keeping the image size. Start with 2x and the Balanced model, then adjust the multiplier to suit processing headroom. Takes SDR input; requires Windows x64, an RTX 40/50 series (Ada/Blackwell) NVIDIA rendering GPU, and the matching VFX runtime.",
+        "search": "NvidiaVFX\\VFG VFG multiplier Frame multiplier model Model Performance Balanced automaticShotDetection Automatic shot detection Nvidia VFX VFG Frame generation and frame rate Frame generation Generates intermediate video frames at 2x–8x frame multipliers. Adds intermediate frames to continuous video for smoother motion while keeping the image size. Start with 2x and the Balanced model, then adjust the multiplier to suit processing headroom. Takes SDR input; requires Windows x64, an RTX 40/50 series (Ada/Blackwell) NVIDIA rendering GPU, and the matching VFX runtime."
+      }
+    },
+    {
+      "id": "Bicubic",
+      "category": "upscale",
+      "purposes": [
+        "upscale"
+      ],
+      "family": null,
+      "subfamily": null,
+      "level": "first_try",
+      "source": {
+        "path": "src/Effects/Bicubic.hlsl",
+        "sha256": "162ea6a82e2c9296b8b166bcabdcfd092538644928ba742c76d66b58cba1567a",
+        "output": {
+          "mode": "group-output-size"
+        },
+        "passCount": 1,
+        "parameters": [
+          {
+            "name": "paramB",
+            "type": "float",
+            "label": "B",
+            "default": "0.33",
+            "min": "0",
+            "max": "1",
+            "step": "0.01",
+            "options": []
+          },
+          {
+            "name": "paramC",
+            "type": "float",
+            "label": "C",
+            "default": "0.33",
+            "min": "0",
+            "max": "1",
+            "step": "0.01",
+            "options": []
+          }
+        ],
+        "includes": [
+          "StubDefs.hlsli"
+        ]
+      },
+      "review": {
+        "status": "source-reviewed",
+        "recommendationBasis": "simple-general-starting-point",
+        "runtimeEvidence": [
+          "src/Magpie.Core/HdrEffectBoundary.cpp",
+          "src/Magpie.Core/EffectProtocolCatalogC.h",
+          "src/Magpie.Core/Renderer.cpp"
+        ],
+        "externalReferences": [],
+        "notVerified": [
+          "target-content-image-quality",
+          "hardware-performance"
+        ],
+        "copyReviewedOn": "2026-12-21",
+        "copyDisposition": "revised",
+        "copyScope": "Slim catalog: frame generation / general-purpose modules only; antialiasing and sharpening retained as purpose interfaces.",
+        "runtimeEvidenceSha256": {
+          "src/Magpie.Core/HdrEffectBoundary.cpp": "75f166cd9c3c9cddf931b499f445f76c353d51000d1df36894f819a01809a8eb",
+          "src/Magpie.Core/EffectProtocolCatalogC.h": "6fbcc48a5621ba9787a1e75623aa431f30c85b511d093a630a2e9f75f4bce097",
+          "src/Magpie.Core/Renderer.cpp": "26fdc3cf901183aef79c6616d82163f022d6fc9725f72df73a2b8e7f6a077384"
+        }
+      },
+      "zh-Hans": {
+        "name": "Bicubic",
+        "subcategory": "",
+        "summary": "缩放图像，可调节画面的平滑度与锐度。",
+        "details": "通过三次插值缩放照片、视频和界面，兼顾边缘清晰度与平滑过渡。在效果组中设置目标尺寸，先使用默认参数，再用 B、C 调整柔和程度与边缘锐度。支持 HDR 浮点处理。 参数提示：B 控制平滑度、C 控制锐度（常见组合：Catmull-Rom B=0, C=0.5 锐利自然；Mitchell-Netravali B=1/3, C=1/3 柔和抗振铃）；支持原生 HDR。",
+        "search": "Bicubic Bicubic 放大与超分 通用 B C 缩放图像，可调节画面的平滑度与锐度。 通过三次插值缩放照片、视频和界面，兼顾边缘清晰度与平滑过渡。在效果组中设置目标尺寸，先使用默认参数，再用 B、C 调整柔和程度与边缘锐度。支持 HDR 浮点处理。"
+      },
+      "en-US": {
+        "name": "Bicubic",
+        "subcategory": "",
+        "summary": "Resizes images with adjustable smoothness and sharpness.",
+        "details": "Uses cubic interpolation to resize photos, video, and interfaces with clear edges and smooth transitions. Set the target size in the effect group, start with the defaults, then tune B and C for softness and edge sharpness. Supports floating-point HDR processing. Parameter tip: B controls smoothness and C controls sharpness (Catmull-Rom B=0, C=0.5 for crisp scaling; Mitchell-Netravali B=1/3, C=1/3 for softer anti-ringing). Native HDR supported.",
+        "search": "Bicubic Bicubic Upscaling and super resolution General purpose B C Resizes images with adjustable smoothness and sharpness. Uses cubic interpolation to resize photos, video, and interfaces with clear edges and smooth transitions. Set the target size in the effect group, start with the defaults, then tune B and C for softness and edge sharpness. Supports floating-point HDR processing."
+      }
+    },
+    {
+      "id": "Bilinear",
+      "category": "upscale",
+      "purposes": [
+        "upscale"
+      ],
+      "family": null,
+      "subfamily": null,
+      "level": "first_try",
+      "source": {
+        "path": "src/Effects/Bilinear.hlsl",
+        "sha256": "190963e21fc4786847619dde1ab0c020c7f3da82536db2110952089accaffc08",
+        "output": {
+          "mode": "group-output-size"
+        },
+        "passCount": 1,
+        "parameters": [],
+        "includes": []
+      },
+      "review": {
+        "status": "source-reviewed",
+        "recommendationBasis": "simple-general-starting-point",
+        "runtimeEvidence": [
+          "src/Magpie.Core/HdrEffectBoundary.cpp"
+        ],
+        "externalReferences": [],
+        "notVerified": [
+          "target-content-image-quality",
+          "hardware-performance"
+        ],
+        "copyReviewedOn": "2026-12-21",
+        "copyDisposition": "revised",
+        "copyScope": "Slim catalog: frame generation / general-purpose modules only; antialiasing and sharpening retained as purpose interfaces.",
+        "runtimeEvidenceSha256": {
+          "src/Magpie.Core/HdrEffectBoundary.cpp": "75f166cd9c3c9cddf931b499f445f76c353d51000d1df36894f819a01809a8eb"
+        }
+      },
+      "zh-Hans": {
+        "name": "Bilinear",
+        "subcategory": "",
+        "summary": "快速缩放图像，形成柔和的像素过渡。",
+        "details": "通过相邻像素混合缩放图像，画面较柔和，处理开销较低。适合性能优先的视频、游戏和一般图像；在效果组中设置目标尺寸即可使用。",
+        "search": "Bilinear Bilinear 放大与超分 通用 快速缩放图像，形成柔和的像素过渡。 通过相邻像素混合缩放图像，画面较柔和，处理开销较低。适合性能优先的视频、游戏和一般图像；在效果组中设置目标尺寸即可使用。"
+      },
+      "en-US": {
+        "name": "Bilinear",
+        "subcategory": "",
+        "summary": "Resizes images quickly with soft pixel transitions.",
+        "details": "Blends neighboring pixels to resize images with a softer appearance and low processing cost. Suits video, games, and general images when performance is the priority. Set the target size in the effect group.",
+        "search": "Bilinear Bilinear Upscaling and super resolution General purpose Resizes images quickly with soft pixel transitions. Blends neighboring pixels to resize images with a softer appearance and low processing cost. Suits video, games, and general images when performance is the priority. Set the target size in the effect group."
+      }
+    },
+    {
+      "id": "Lanczos",
+      "category": "upscale",
+      "purposes": [
+        "upscale"
+      ],
+      "family": null,
+      "subfamily": null,
+      "level": "first_try",
+      "source": {
+        "path": "src/Effects/Lanczos.hlsl",
+        "sha256": "e65863d405e3c23a3050c5afd5cc08740c029c711e011b5b4cb571d3393d7ac0",
+        "output": {
+          "mode": "group-output-size"
+        },
+        "passCount": 1,
+        "parameters": [
+          {
+            "name": "ARStrength",
+            "type": "float",
+            "label": "Anti-ringing Strength",
+            "default": "0.5",
+            "min": "0",
+            "max": "1",
+            "step": "0.01",
+            "options": []
+          }
+        ],
+        "includes": []
+      },
+      "review": {
+        "status": "source-reviewed",
+        "recommendationBasis": "simple-general-starting-point",
+        "runtimeEvidence": [
+          "src/Magpie.Core/HdrEffectBoundary.cpp"
+        ],
+        "externalReferences": [],
+        "notVerified": [
+          "target-content-image-quality",
+          "hardware-performance"
+        ],
+        "copyReviewedOn": "2026-12-21",
+        "copyDisposition": "revised",
+        "copyScope": "Slim catalog: frame generation / general-purpose modules only; antialiasing and sharpening retained as purpose interfaces.",
+        "runtimeEvidenceSha256": {
+          "src/Magpie.Core/HdrEffectBoundary.cpp": "75f166cd9c3c9cddf931b499f445f76c353d51000d1df36894f819a01809a8eb"
+        }
+      },
+      "zh-Hans": {
+        "name": "Lanczos",
+        "subcategory": "",
+        "summary": "以偏锐利的边缘表现缩放图像。",
+        "details": "重采样缩放图像，突出边缘清晰度，适合文字、界面和一般图像。在效果组中设置目标尺寸即可使用；高对比边缘出现明暗光圈时，可降低后续锐化强度。",
+        "search": "Lanczos Lanczos 放大与超分 通用 Anti-ringing Strength 以偏锐利的边缘表现缩放图像。 重采样缩放图像，突出边缘清晰度，适合文字、界面和一般图像。在效果组中设置目标尺寸即可使用；高对比边缘出现明暗光圈时，可降低后续锐化强度。"
+      },
+      "en-US": {
+        "name": "Lanczos",
+        "subcategory": "",
+        "summary": "Resizes images with relatively sharp edge definition.",
+        "details": "Resamples images with an emphasis on edge definition, for text, interfaces, and general images. Set the target size in the effect group. If light or dark rings appear at high-contrast edges, reduce subsequent sharpening.",
+        "search": "Lanczos Lanczos Upscaling and super resolution General purpose Anti-ringing Strength Resizes images with relatively sharp edge definition. Resamples images with an emphasis on edge definition, for text, interfaces, and general images. Set the target size in the effect group. If light or dark rings appear at high-contrast edges, reduce subsequent sharpening."
+      }
+    },
+    {
+      "id": "Nearest",
+      "category": "upscale",
+      "purposes": [
+        "upscale"
+      ],
+      "family": null,
+      "subfamily": null,
+      "level": "first_try",
+      "source": {
+        "path": "src/Effects/Nearest.hlsl",
+        "sha256": "ce385ae9872018af7166789e45e5b58668b66ec56f9fe05f8a81c9b94b13754a",
+        "output": {
+          "mode": "group-output-size"
+        },
+        "passCount": 1,
+        "parameters": [],
+        "includes": []
+      },
+      "review": {
+        "status": "source-reviewed",
+        "recommendationBasis": "simple-general-starting-point",
+        "runtimeEvidence": [
+          "src/Magpie.Core/HdrEffectBoundary.cpp"
+        ],
+        "externalReferences": [],
+        "notVerified": [
+          "target-content-image-quality",
+          "hardware-performance"
+        ],
+        "copyReviewedOn": "2026-12-21",
+        "copyDisposition": "revised",
+        "copyScope": "Slim catalog: frame generation / general-purpose modules only; antialiasing and sharpening retained as purpose interfaces.",
+        "runtimeEvidenceSha256": {
+          "src/Magpie.Core/HdrEffectBoundary.cpp": "75f166cd9c3c9cddf931b499f445f76c353d51000d1df36894f819a01809a8eb"
+        }
+      },
+      "zh-Hans": {
+        "name": "Nearest",
+        "subcategory": "",
+        "summary": "直接复制像素颜色，保留清晰的像素块。",
+        "details": "用最近的源像素填充输出，适合像素游戏与查看原始像素结构。在效果组中设置目标尺寸；使用整数倍率可保持像素块大小均匀。",
+        "search": "Nearest Nearest 放大与超分 像素画 直接复制像素颜色，保留清晰的像素块。 用最近的源像素填充输出，适合像素游戏与查看原始像素结构。在效果组中设置目标尺寸；使用整数倍率可保持像素块大小均匀。"
+      },
+      "en-US": {
+        "name": "Nearest",
+        "subcategory": "",
+        "summary": "Copies pixel colors directly to preserve crisp pixel blocks.",
+        "details": "Fills the output with the nearest source pixels, for pixel-art games and inspecting original pixel structure. Set the target size in the effect group; integer scales keep pixel blocks evenly sized.",
+        "search": "Nearest Nearest Upscaling and super resolution Pixel art Copies pixel colors directly to preserve crisp pixel blocks. Fills the output with the nearest source pixels, for pixel-art games and inspecting original pixel structure. Set the target size in the effect group; integer scales keep pixel blocks evenly sized."
+      }
+    },
+    {
+      "id": "NvidiaVFX\\Upscale",
+      "category": "upscale",
+      "purposes": [
+        "upscale"
+      ],
+      "family": null,
+      "subfamily": null,
+      "level": "advanced",
+      "source": {
+        "path": "src/Effects/NvidiaVFX/Upscale.hlsl",
+        "sha256": "5b4054e65beba11cc713a19701be6bdac331c781cb68f2ab56bba31fbd0212a2",
+        "output": {},
+        "passCount": 1,
+        "parameters": [
+          {
+            "name": "sharpness",
+            "type": "float",
+            "options": [],
+            "label": "Sharpness",
+            "default": "0.4",
+            "min": "0",
+            "max": "1",
+            "step": "0.01"
+          }
+        ],
+        "includes": []
+      },
+      "review": {
+        "status": "source-reviewed",
+        "recommendationBasis": "source-capability-only",
+        "runtimeEvidence": [
+          "src/Magpie.Core/NvidiaVfxImageBackend.cpp",
+          "src/Magpie.Core/include/NvidiaVfxParameters.h",
+          "src/Magpie.Core/NvidiaVfxRuntime.cpp",
+          "src/Magpie.Core/HdrEffectBoundary.cpp",
+          "src/Magpie.Core/Renderer.cpp"
+        ],
+        "externalReferences": [
+          "https://docs.nvidia.com/maxine/vfx/1.3.0/"
+        ],
+        "notVerified": [
+          "C++ compilation",
+          "GPU feature execution",
+          "colour and performance acceptance",
+          "WinUI interaction"
+        ],
+        "copyReviewedOn": "2026-12-21",
+        "copyDisposition": "revised",
+        "copyScope": "Slim catalog: frame generation / general-purpose modules only; antialiasing and sharpening retained as purpose interfaces.",
+        "runtimeEvidenceSha256": {
+          "src/Magpie.Core/NvidiaVfxImageBackend.cpp": "22231f365420d43934251a0fdf16cd964bc1b97a3e74a81368390308ca71950f",
+          "src/Magpie.Core/include/NvidiaVfxParameters.h": "d7e192c7447ab2da701a70cee6075a09c6dc89af926cdc66ad844a9f0a4df6ac",
+          "src/Magpie.Core/NvidiaVfxRuntime.cpp": "7745b91f0db5b5a79fc1558ace8d11f354ab6a739a6065721dd8a797a688dce6",
+          "src/Magpie.Core/HdrEffectBoundary.cpp": "75f166cd9c3c9cddf931b499f445f76c353d51000d1df36894f819a01809a8eb",
+          "src/Magpie.Core/Renderer.cpp": "26fdc3cf901183aef79c6616d82163f022d6fc9725f72df73a2b8e7f6a077384"
+        }
+      },
+      "zh-Hans": {
+        "name": "Nvidia VFX Upscale",
+        "subcategory": "",
+        "summary": "放大视频画面，并调节边缘清晰度。",
+        "details": "适合视频播放和串流画面的放大。可选择固定倍率，或自动适配目标尺寸；通过锐化强度调整画面的清晰程度。需要受支持的 NVIDIA 渲染 GPU 与配套 VFX 运行库。 区别与兼容性：相比 Nvidia VFX VSR（偏重在线视频去压缩与去模糊），Upscale 侧重通用画面清晰放大；需要 NVIDIA RTX 20–50 系列显卡，仅支持 SDR（HDR 环境下需配合「HDR → SDR」与「SDR → HDR」）。",
+        "search": "NvidiaVFX\\Upscale Upscale sharpness Sharpness Nvidia VFX Upscale 放大与超分 通用 放大视频画面，并调节边缘清晰度。 适合视频播放和串流画面的放大。可选择固定倍率，或自动适配目标尺寸；通过锐化强度调整画面的清晰程度。需要受支持的 NVIDIA 渲染 GPU 与配套 VFX 运行库。"
+      },
+      "en-US": {
+        "name": "Nvidia VFX Upscale",
+        "subcategory": "",
+        "summary": "Upscales video with adjustable edge sharpness.",
+        "details": "Enlarges video playback and streams. Choose a fixed scale or automatically fit the target size, then adjust sharpness to refine edge definition. Requires a supported NVIDIA rendering GPU and matching VFX runtime. Comparison & compatibility: unlike Nvidia VFX VSR (tuned for compressed video de-artifacting/deblur), Upscale focuses on general-purpose sharp upscaling. Requires NVIDIA RTX 20-50 series GPUs; SDR only (wrap with \"HDR -> SDR\" and \"SDR -> HDR\" in HDR).",
+        "search": "NvidiaVFX\\Upscale Upscale sharpness Sharpness Nvidia VFX Upscale Upscaling and super resolution General purpose Upscales video with adjustable edge sharpness. Enlarges video playback and streams. Choose a fixed scale or automatically fit the target size, then adjust sharpness to refine edge definition. Requires a supported NVIDIA rendering GPU and matching VFX runtime."
+      }
+    }
+  ]
+}

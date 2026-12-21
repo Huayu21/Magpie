@@ -4540,4 +4540,22 @@
   <data name="Profile_DestAlignment_Edges_GroupTip" xml:space="preserve">
     <value>全屏模式下若输出画面未铺满屏幕，可将画面贴靠对应的屏幕边缘或四角。</value>
   </data>
+  <data name="EffectParam_FrayxelFG_Frayxel_FrameGeneration_multiplier_Label" xml:space="preserve">
+    <value>帧倍率</value>
+  </data>
+  <data name="EffectParam_FrayxelFG_Frayxel_FrameGeneration_multiplier_Description" xml:space="preserve">
+    <value>每个真实帧之间生成的插帧数量（2×–6×）。</value>
+  </data>
+  <data name="EffectParam_FrayxelFG_Frayxel_FrameGeneration_shaderVariant_Label" xml:space="preserve">
+    <value>着色器变体</value>
+  </data>
+  <data name="EffectParam_FrayxelFG_Frayxel_FrameGeneration_shaderVariant_Description" xml:space="preserve">
+    <value>标准优先画质，性能优先帧率。</value>
+  </data>
+  <data name="EffectParam_FrayxelFG_Frayxel_FrameGeneration_shaderVariant_Option_0" xml:space="preserve">
+    <value>标准</value>
+  </data>
+  <data name="EffectParam_FrayxelFG_Frayxel_FrameGeneration_shaderVariant_Option_1" xml:space="preserve">
+    <value>性能</value>
+  </data>
 </root>
