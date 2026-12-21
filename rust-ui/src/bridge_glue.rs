@@ -1,7 +1,5 @@
 //! Host-side glue for the C++ core bridge.
 
-pub mod bridge;
-
 use crate::bridge::{BridgeStatus, EXPECTED_ABI_VERSION};
 
 /// Converts a Rust string into the UTF-16 buffer LoadLibraryW expects.

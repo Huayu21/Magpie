@@ -71,7 +71,7 @@ struct Bridge {
 mod windows_dll {
     use std::ffi::c_void;
 
-    pub struct LoadedLibrary(c_void);
+    pub struct LoadedLibrary(*mut c_void);
 
     impl LoadedLibrary {
         pub fn load(name_utf16: &[u16]) -> Result<Self, ()> {
@@ -115,15 +115,15 @@ fn resolve() -> &'static Result<Bridge, BridgeError> {
         };
 
         macro_rules! symbol {
-            ($name:literal, $ty:ty) => {
-                match library.proc_address($name) {
+            ($lib:expr, $name:literal, $ty:ty) => {
+                match $lib.proc_address($name) {
                     Ok(addr) => unsafe { std::mem::transmute::<*const c_void, $ty>(addr) },
                     Err(_) => return Err(BridgeError::AbiMismatch),
                 }
             };
         }
 
-        let abi_version: AbiVersionFn = symbol!("magpie_bridge_abi_version", AbiVersionFn);
+        let abi_version: AbiVersionFn = symbol!(library, "magpie_bridge_abi_version", AbiVersionFn);
         // Version gate before anything else runs.
         if unsafe { abi_version() } != EXPECTED_ABI_VERSION {
             return Err(BridgeError::AbiMismatch);
@@ -132,13 +132,13 @@ fn resolve() -> &'static Result<Bridge, BridgeError> {
         Ok(Bridge {
             _library: library,
             abi_version,
-            initialize: symbol!("magpie_bridge_initialize", InitializeFn),
-            free_string: symbol!("magpie_bridge_free_string", FreeStringFn),
-            config_path: symbol!("magpie_bridge_config_path", ConfigPathFn),
-            read_config: symbol!("magpie_bridge_read_config", ReadConfigFn),
-            validate_config: symbol!("magpie_bridge_validate_config", ValidateConfigFn),
-            write_config: symbol!("magpie_bridge_write_config", WriteConfigFn),
-            status_json: symbol!("magpie_bridge_status_json", StatusJsonFn),
+            initialize: symbol!(library, "magpie_bridge_initialize", InitializeFn),
+            free_string: symbol!(library, "magpie_bridge_free_string", FreeStringFn),
+            config_path: symbol!(library, "magpie_bridge_config_path", ConfigPathFn),
+            read_config: symbol!(library, "magpie_bridge_read_config", ReadConfigFn),
+            validate_config: symbol!(library, "magpie_bridge_validate_config", ValidateConfigFn),
+            write_config: symbol!(library, "magpie_bridge_write_config", WriteConfigFn),
+            status_json: symbol!(library, "magpie_bridge_status_json", StatusJsonFn),
         })
     })
 }
