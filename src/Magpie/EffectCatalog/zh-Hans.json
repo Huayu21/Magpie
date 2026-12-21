@@ -97,11 +97,11 @@
       "purposes": [
         "frame"
       ],
-      "summary": "Frayxel 跨厂商纯光流补帧，支持 2×–6× 倍率、SDR 与 HDR（实验性）。",
-      "details": "基于 Frayxel Frame Generation 0.7.5（D3D11 后端）的实验性补帧后端，通过纯光流在真实帧之间插入中间帧，不依赖厂商专属光流，AMD / NVIDIA / Intel 显卡均可使用。\n\n支持 2× 至 6× 倍率与标准／性能两种着色器档位；支持 SDR 与 HDR（scRGB）输入，要求 x64 构建且程序目录包含 frayxel_gpu.dll。仅接受兼容清单内的搭配效果；输入尺寸不得低于 32×32，快速运动与遮挡处可能出现伪影。",
+      "summary": "Frayxel 跨厂商补帧：纯光流 2×–6×，或 AI 融合模型固定 2×；SDR 与 HDR（实验性）。",
+      "details": "基于 Frayxel Frame Generation 0.7.5（D3D11 后端）的实验性补帧后端，通过纯光流或内置 AI 融合模型（frayxel-dis-midpoint-v1）在真实帧之间插入中间帧，不依赖厂商专属光流，AMD / NVIDIA / Intel 显卡均可使用。\n\n运动模型可选「光流」（2× 至 6× 倍率）或「AI 融合」（固定 2×，可见度评分模型融合两帧候选）；另有标准／性能两种着色器档位。支持 SDR 与 HDR（scRGB）输入，要求 x64 构建且程序目录包含 frayxel_gpu.dll。仅接受兼容清单内的搭配效果；输入尺寸不得低于 32×32，快速运动与遮挡处可能出现伪影。",
       "level": "advanced",
       "recommendation": "进阶／实验",
-      "search": "FrayxelFG\\Frayxel_FrameGeneration Frayxel_FrameGeneration FrayxelFG Frayxel FG Frayxel FrameGeneration multiplier Frame Multiplier 2 3 4 5 6 shaderVariant Shader Variant 0 Standard 1 Performance 补帧 光流 跨厂商 实验性 生成中间帧 frayxel_gpu.dll Frayxel 跨厂商纯光流补帧，支持 2×–6× 倍率、SDR 与 HDR（实验性）。 基于 Frayxel Frame Generation 0.7.5（D3D11 后端）的实验性补帧后端，通过纯光流在真实帧之间插入中间帧，不依赖厂商专属光流，AMD / NVIDIA / Intel 显卡均可使用。",
+      "search": "FrayxelFG\\Frayxel_FrameGeneration Frayxel_FrameGeneration FrayxelFG Frayxel FG Frayxel FrameGeneration multiplier Frame Multiplier 2 3 4 5 6 shaderVariant Shader Variant 0 Standard 1 Performance 补帧 光流 跨厂商 实验性 生成中间帧 frayxel_gpu.dll Frayxel 跨厂商纯光流补帧，支持 2×–6× 倍率、SDR 与 HDR（实验性）。 基于 Frayxel Frame Generation 0.7.5（D3D11 后端）的实验性补帧后端，通过纯光流在真实帧之间插入中间帧，不依赖厂商专属光流，AMD / NVIDIA / Intel 显卡均可使用。 model Motion Model AI fusion 融合",
       "family": null,
       "subfamily": null
     },

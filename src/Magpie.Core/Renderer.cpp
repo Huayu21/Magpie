@@ -3998,6 +3998,9 @@ ID3D11Texture2D* Renderer::_BuildEffects() noexcept {
 					2u, 6u),
 				.shaderVariant = std::clamp(
 					(uint32_t)std::lround(getFrayxelParameter("shaderVariant", 0.0f)),
+					0u, 1u),
+				.model = std::clamp(
+					(uint32_t)std::lround(getFrayxelParameter("model", 1.0f)),
 					0u, 1u)
 			};
 		}

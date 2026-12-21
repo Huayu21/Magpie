@@ -97,11 +97,11 @@
       "purposes": [
         "frame"
       ],
-      "summary": "Frayxel cross-vendor optical-flow frame generation, 2x-6x, SDR & HDR (experimental).",
-      "details": "Experimental frame generation backend powered by Frayxel Frame Generation 0.7.5 (D3D11 backend). Pure optical flow inserts intermediate frames between real frames on any vendor GPU (AMD / NVIDIA / Intel) without vendor-specific flow.\n\nSupports 2x to 6x multipliers and Standard / Performance shader variants, with SDR and HDR (scRGB) input. Requires an x64 build and frayxel_gpu.dll next to the executable. Only effects on the compatibility list are accepted; input must be at least 32x32, and fast motion or occlusion may cause artifacts.",
+      "summary": "Frayxel cross-vendor frame generation: pure optical flow 2x-6x, or the AI fusion model at fixed 2x; SDR & HDR (experimental).",
+      "details": "Experimental frame generation backend powered by Frayxel Frame Generation 0.7.5 (D3D11 backend). Pure optical flow or the embedded AI fusion model (frayxel-dis-midpoint-v1) inserts intermediate frames between real frames on any vendor GPU (AMD / NVIDIA / Intel) without vendor-specific flow.\n\nThe motion model offers Optical flow (2x-6x multipliers) or AI fusion (fixed 2x, a midpoint visibility scorer blending both candidates); Standard / Performance shader variants remain available. SDR and HDR (scRGB) inputs are supported. Requires an x64 build and frayxel_gpu.dll next to the executable. Only effects on the compatibility list are accepted; input must be at least 32x32, and fast motion or occlusion may cause artifacts.",
       "level": "advanced",
       "recommendation": "Advanced / experimental",
-      "search": "FrayxelFG\\Frayxel_FrameGeneration Frayxel_FrameGeneration FrayxelFG Frayxel FG Frayxel FrameGeneration multiplier Frame Multiplier 2 3 4 5 6 shaderVariant Shader Variant 0 Standard 1 Performance frame generation optical flow cross-vendor experimental frayxel_gpu.dll Frayxel cross-vendor optical-flow frame generation, 2x-6x, SDR & HDR (experimental). Experimental frame generation backend powered by Frayxel Frame Generation 0.7.5 (D3D11 backend).",
+      "search": "FrayxelFG\\Frayxel_FrameGeneration Frayxel_FrameGeneration FrayxelFG Frayxel FG Frayxel FrameGeneration multiplier Frame Multiplier 2 3 4 5 6 shaderVariant Shader Variant 0 Standard 1 Performance frame generation optical flow cross-vendor experimental frayxel_gpu.dll Frayxel cross-vendor optical-flow frame generation, 2x-6x, SDR & HDR (experimental). Experimental frame generation backend powered by Frayxel Frame Generation 0.7.5 (D3D11 backend). model Motion Model AI fusion 融合",
       "family": null,
       "subfamily": null
     },

@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "FrayxelFrameGenerator.h"
+#include "FrayxelModelWeights.h"
 #include "DeviceResources.h"
 #include "Logger.h"
 
@@ -104,7 +105,20 @@ bool FrayxelFrameGenerator::Initialize(
 	}
 	FxRtConfig11 config{};
 	config.structSize = sizeof(FxRtConfig11);
-	config.algorithm = FXRT_FLOW;
+	const bool useModel = settings.model == 1 && (caps.flags & FXRT_CAP_MODEL_2X);
+	if (useModel) {
+		// Embedded midpoint visibility model (frayxel-dis-midpoint-v1). Fixed
+		// 2x; the SDK ignores the multiplier but honours outputMask slot 0.
+		config.algorithm = FXRT_MODEL_2X;
+		config.weights = FrayxelModelWeights();
+		config.weightCount = 121;
+		impl.multiplier = 2;
+	} else {
+		if (settings.model == 1) {
+			Logger::Get().Warn("Frayxel model capability missing; falling back to pure flow");
+		}
+		config.algorithm = FXRT_FLOW;
+	}
 	config.shaderVariant = settings.shaderVariant == 1 ? FXRT_PERFORMANCE : FXRT_STANDARD;
 	switch (desc.Format) {
 	case DXGI_FORMAT_R8G8B8A8_UNORM:
@@ -143,9 +157,13 @@ bool FrayxelFrameGenerator::Initialize(
 	//    submit dispatches and publication CopyResource calls execute in
 	//    order on the immediate context; each texture is safe to reuse once
 	//    the previous publication has been queued.
-	impl.multiplier = std::clamp(settings.multiplier, 2u,
-		std::min(caps.maxFlowMultiplier ? caps.maxFlowMultiplier : FX_MAX_FLOW_MULTIPLIER,
-			(uint32_t)FX_MAX_FLOW_MULTIPLIER));
+	if (!useModel) {
+		// Flow path: honour the user multiplier, clamped against the SDK
+		// capability. The model path keeps its fixed 2x.
+		impl.multiplier = std::clamp(settings.multiplier, 2u,
+			std::min(caps.maxFlowMultiplier ? caps.maxFlowMultiplier : FX_MAX_FLOW_MULTIPLIER,
+				(uint32_t)FX_MAX_FLOW_MULTIPLIER));
+	}
 	const uint32_t outputCount = impl.multiplier - 1;
 	impl.outputTextures.resize(outputCount);
 	impl.outputViews.resize(outputCount);
@@ -174,9 +192,10 @@ bool FrayxelFrameGenerator::Initialize(
 	impl.inputTexture = input;
 
 	Logger::Get().Info(fmt::format(
-		"FrayxelFG stream ready: {}x{} format={} variant={} multiplier={}x",
+		"FrayxelFG stream ready: {}x{} format={} variant={} algorithm={} multiplier={}x",
 		desc.Width, desc.Height, (uint32_t)desc.Format,
-		settings.shaderVariant == 1 ? "performance" : "standard", impl.multiplier));
+		settings.shaderVariant == 1 ? "performance" : "standard",
+		useModel ? "model-2x" : "flow", impl.multiplier));
 	return true;
 }
 

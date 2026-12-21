@@ -21,6 +21,13 @@ int multiplier;
 //!OPTION 1 Performance
 int shaderVariant;
 
+//!PARAMETER
+//!LABEL Motion Model
+//!DEFAULT 1
+//!OPTION 0 Optical flow
+//!OPTION 1 AI fusion (2x)
+int model;
+
 //!TEXTURE
 Texture2D INPUT;
 

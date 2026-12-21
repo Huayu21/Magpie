@@ -12,6 +12,10 @@ class DeviceResources;
 struct FrayxelFrameGenerationSettings {
 	uint32_t multiplier = 2;
 	uint32_t shaderVariant = 0;
+	// 0 = FXRT_FLOW (pure optical flow), 1 = FXRT_MODEL_2X (embedded midpoint
+	// visibility model, fixed 2x). Values follow the Frayxel_FrameGeneration
+	// effect's `model` parameter; the stream is created accordingly.
+	uint32_t model = 0;
 };
 
 // Experimental Frayxel Frame Generation adapter. Pure optical-flow RGB frame

@@ -320,6 +320,7 @@
     <ClCompile Include="DLSSSRUpscaler.cpp" />
     <ClCompile Include="DLSSFrameGenerator.cpp" />
     <ClCompile Include="FrayxelFrameGenerator.cpp" />
+    <ClCompile Include="FrayxelModelWeights.cpp" />
     <ClCompile Include="DlssgSm86Runtime.cpp" />
     <ClCompile Include="DLSSNRFilter.cpp" />
     <ClCompile Include="DLSSNRTemporal.cpp" />
