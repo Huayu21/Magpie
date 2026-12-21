@@ -60,16 +60,17 @@ fn main() -> Result<(), slint::PlatformError> {
             let Some(ui) = ui_for_refresh.upgrade() else {
                 return;
             };
-            let _ = bridge::initialize();
-            let Some(status) = bridge::status() else {
-                ui.set_bridge_ok(false);
-                ui.set_bridge_line(bridge_glue::unavailable_line());
-                ui.set_status_json(String::new());
-                return;
-            };
-            ui.set_bridge_ok(true);
-            ui.set_bridge_line(bridge_glue::summary_line(&status));
-            ui.set_status_json(format!(
+        let _ = bridge::initialize();
+        let Some(status) = bridge::status() else {
+            ui.set_bridge_ok(false);
+            ui.set_bridge_line(bridge_glue::unavailable_line().into());
+            ui.set_status_json(slint::SharedString::new());
+            return;
+        };
+        ui.set_bridge_ok(true);
+        ui.set_bridge_line(bridge_glue::summary_line(&status).into());
+        ui.set_status_json(
+            format!(
                 "abiVersion={} configExists={} configBytes={} configValid={} portableMode={}\n{}",
                 status.abi_version,
                 status.config_exists,
@@ -77,7 +78,9 @@ fn main() -> Result<(), slint::PlatformError> {
                 status.config_valid,
                 status.portable_mode,
                 status.config_path
-            ));
+            )
+            .into(),
+        );
         });
     }
 
