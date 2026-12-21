@@ -19,11 +19,11 @@ export component AppWindow inherits Window {
     callback open-url(string);
 
     title: "Magpie";
-    // Initial window size (1000x680 DIPs) with a minimum size for smaller screens.
+    // Initial window size (1000x680 DIPs). Slint rejects `min-width`/`min-height`
+    // on the same element as `width`/`height`, so the minimum size is enforced by
+    // the Rust host (or omitted) instead of being declared here.
     width: 1000px;
     height: 680px;
-    min-width: 860px;
-    min-height: 560px;
     background: Theme.bg;
     default-font-family: Theme.font;
     default-font-size: 13px;
