@@ -16,6 +16,7 @@ bool NormalizeFrameGenerationParameters(Effect& effect) {
 	};
 	const bool fsr = effect.name == key("FSR3FG\\FSR3_FrameGeneration");
 	const bool fg = fsr || effect.name == key("DLSSFG\\DLSS_FrameGeneration") ||
+		effect.name == key("FrayxelFG\\Frayxel_FrameGeneration") ||
 		effect.name == key("XeSSFG\\XeSS_FrameGeneration") ||
 		effect.name == key("XeSSFG\\XeSS_FrameGeneration_x2_ZeroMV") ||
 		effect.name == key("XeSSFG\\XeSS_MultiFrameGeneration_ZeroMV") ||

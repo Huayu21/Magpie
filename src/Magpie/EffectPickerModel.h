@@ -13,7 +13,7 @@ namespace Magpie {
 // Curated shortcut, independent of recommendation levels and custom filenames.
 inline constexpr std::wstring_view ADVANCED_PICKER_EFFECTS[] = {
 	L"DLSSFG\\DLSS_FrameGeneration", L"XeSSFG\\XeSS_FrameGeneration",
-	L"FSR3FG\\FSR3_FrameGeneration"
+	L"FSR3FG\\FSR3_FrameGeneration", L"FrayxelFG\\Frayxel_FrameGeneration"
 };
 
 struct EffectPickerFamily {

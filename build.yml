@@ -1,0 +1,131 @@
+name: build
+
+on:
+  push:
+    paths: [ '.github/workflows/build.yml', 'Magpie.slnx', '*.props', 'README*.md', 'version.json', 'scripts/**', 'src/**', 'tests/**', 'docs/**', 'presets/**', 'conan-locks/**' ]
+  pull_request:
+    paths: [ '.github/workflows/build.yml', 'Magpie.slnx', '*.props', 'README*.md', 'version.json', 'scripts/**', 'src/**', 'tests/**', 'docs/**', 'presets/**', 'conan-locks/**' ]
+  workflow_dispatch:
+
+env:
+  CONAN_VERSION: '2.30.0'
+
+jobs:
+  build:
+    runs-on: windows-2025
+    steps:
+    - uses: actions/checkout@v7
+
+    - uses: actions/setup-python@v6
+      with:
+        python-version: '3.13'
+
+    - name: Setup Conan
+      run: python -m pip install "conan==$env:CONAN_VERSION"
+
+    - name: Load Conan cache
+      uses: actions/cache@v6
+      with:
+        path: ~/.conan2/p
+        key: Conan-${{ env.CONAN_VERSION }}-${{ hashFiles('src/**/conanfile.py', 'src/**/conanfile.txt', 'src/_ConanDeps/*.profile', 'conan-locks/*.lock') }}-MSVC-x64
+
+    # ConanCenter's kuba-zip/0.3.2 recipe pins a sha256 for GitHub's v0.3.2 archive
+    # that no longer matches the tarball GitHub serves. Pull the recipe into the local
+    # cache, rewrite its checksum to the tarball's current hash, then build.
+    - name: Patch Conan recipe (kuba-zip source checksum)
+      shell: pwsh
+      run: |
+        conan download "kuba-zip/0.3.2" -r=conancenter --only-recipe
+        $cache = Join-Path (conan config home) "p"
+        $dataFile = Get-ChildItem $cache -Directory -Filter "kuba-*" |
+          ForEach-Object { Join-Path $_.FullName "e\conandata.yml" } |
+          Where-Object { Test-Path $_ } | Select-Object -First 1
+        if (-not $dataFile) { throw "kuba-zip recipe not found in Conan cache" }
+        $url = "https://github.com/kuba--/zip/archive/v0.3.2.tar.gz"
+        $tar = Join-Path $env:RUNNER_TEMP "kuba-zip-0.3.2.tar.gz"
+        Invoke-WebRequest -Uri $url -OutFile $tar
+        $sha = (Get-FileHash $tar -Algorithm SHA256).Hash.ToLower()
+        $old = "0c33740aec7a3913bca07df360420c19cac5e794e0f602f14f798cb2e6f710e5"
+        $text = Get-Content $dataFile -Raw
+        $text = $text.Replace($old, $sha)
+        if ($text -notmatch $sha) {
+          Write-Host "recipe file: $dataFile"
+          Write-Host $text.Substring(0, [Math]::Min(600, $text.Length))
+          throw "failed to patch kuba-zip checksum"
+        }
+        Set-Content -Path $dataFile -Value $text -Encoding utf8NoBOM -NoNewline
+        Write-Host "kuba-zip/0.3.2 sha256 -> $sha"
+
+    - name: Restore frame-generation SDKs
+      uses: actions/cache@v6
+      with:
+        path: ${{ runner.temp }}/framegen-sdks
+        key: FrameGenSdks-v3-${{ hashFiles('scripts/Fetch-FrameGenSdks.ps1', 'scripts/Fetch-DlssgSm86.ps1', 'scripts/DlssgSm86Package.ps1', 'scripts/Fetch-NvapiHeaders.ps1', 'scripts/Fetch-NvofSdk.ps1', 'scripts/Fetch-FrayxelSdk.ps1', 'src/Shared/DlssgSm86Package.h') }}
+
+    - name: Fetch frame-generation SDKs
+      shell: pwsh
+      run: ./scripts/Fetch-FrameGenSdks.ps1 -OutputDirectory "$env:RUNNER_TEMP/framegen-sdks"
+
+    - name: Configure frame-generation backends
+      shell: pwsh
+      run: |
+        $deps = Join-Path $env:RUNNER_TEMP 'framegen-sdks'
+        $props = @"
+        <?xml version="1.0" encoding="utf-8"?>
+        <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+          <PropertyGroup>
+            <EnableDLSSFrameGeneration>true</EnableDLSSFrameGeneration>
+            <EnableFSR3FrameGeneration>true</EnableFSR3FrameGeneration>
+            <EnableXeSSFrameGeneration>true</EnableXeSSFrameGeneration>
+            <EnableNvidiaOpticalFlow>true</EnableNvidiaOpticalFlow>
+            <EnableFrayxelFrameGeneration>true</EnableFrayxelFrameGeneration>
+            <DLSSSdkDir>$deps\dlss-sdk</DLSSSdkDir>
+            <FSR3SdkDir>$deps\fx-sdk</FSR3SdkDir>
+            <XeSSSdkDir>$deps\xess-sdk</XeSSSdkDir>
+            <NvapiSdkDir>$deps\nvapi-sdk</NvapiSdkDir>
+            <NvidiaOpticalFlowSdkDir>$deps\nvof-sdk</NvidiaOpticalFlowSdkDir>
+            <FrayxelSdkDir>$deps\frayxel-sdk</FrayxelSdkDir>
+            <DlssgSm86RuntimeDir>$deps\dlssg-sm86</DlssgSm86RuntimeDir>
+          </PropertyGroup>
+        </Project>
+        "@
+        Set-Content -LiteralPath src/BuildOptions.props.user -Value $props -Encoding utf8NoBOM
+        Get-Content -LiteralPath src/BuildOptions.props.user
+        if (!(Test-Path (Join-Path $deps 'frayxel-sdk\bin\frayxel_gpu.dll') -PathType Leaf)) { throw 'Frayxel SDK payload missing' }
+
+    - name: Build
+      run: python scripts/publish.py --compiler=MSVC --platform=x64
+
+    - name: Verify frame-generation payload
+      shell: pwsh
+      run: |
+        ./scripts/Test-FSR3FGPackage.ps1 -PackageDirectory ./publish/x64
+        ./scripts/Test-DlssgSm86Package.ps1 -PackageDirectory ./publish/x64
+        $expected = [ordered]@{
+          'libxess.dll' = $null
+          'libxess_fg.dll' = 'EC5E0C65E075570C6EDE72618BB666D0BE0C2E10B2EA9762C0FE8CB8E375AB27'
+          'libxell.dll' = $null
+          'INTEL-XESS-LICENSE.txt' = $null
+          'INTEL-XESS-THIRD-PARTY.txt' = $null
+          'NVIDIA-DLSS-LICENSE.txt' = $null
+          'NVIDIA-NVAPI-LICENSE.txt' = $null
+          'frayxel_gpu.dll' = $null
+        }
+        foreach ($entry in $expected.GetEnumerator()) {
+          $path = Join-Path './publish/x64' $entry.Key
+          if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "missing $($entry.Key)" }
+          if ($entry.Value -and (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $entry.Value) {
+            throw "checksum mismatch: $($entry.Key)"
+          }
+        }
+        Write-Host 'Frame-generation payload verified.'
+
+    - name: Save hash
+      id: hash
+      run: echo "sha_short=$(git rev-parse --short HEAD)" >> $env:GITHUB_OUTPUT
+
+    - name: Store build
+      uses: actions/upload-artifact@v7
+      with:
+        name: Magpie-slim-${{ steps.hash.outputs.sha_short }}-MSVC-x64
+        path: ./publish/x64

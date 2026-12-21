@@ -3918,6 +3918,12 @@
   <data name="Loading_DLSSFG_1" xml:space="preserve">
     <value>正在建立 NGX 補幀管線，影格率翻倍倒數中…</value>
   </data>
+  <data name="Loading_FrayxelFG_0" xml:space="preserve">
+    <value>正在啟動 Frayxel 幀生成引擎，準備憑空變出新幀…</value>
+  </data>
+  <data name="Loading_FrayxelFG_1" xml:space="preserve">
+    <value>正在建構 Frayxel 光流管線，FPS 提升即將到來…</value>
+  </data>
   <data name="Loading_NvidiaVfxFG_0" xml:space="preserve">
     <value>正在載入 NVIDIA 視訊補幀模型，正在幫影格率充值…</value>
   </data>

@@ -3979,6 +3979,12 @@ Saved {0}, but {1} could not be saved. Open details to inspect why.</value></dat
   <data name="Loading_DLSSFG_1" xml:space="preserve">
     <value>Building the NGX frame-gen pipeline, FPS boost inbound…</value>
   </data>
+  <data name="Loading_FrayxelFG_0" xml:space="preserve">
+    <value>Starting Frayxel Frame Generation to conjure extra frames…</value>
+  </data>
+  <data name="Loading_FrayxelFG_1" xml:space="preserve">
+    <value>Building the Frayxel optical-flow pipeline, FPS boost inbound…</value>
+  </data>
   <data name="Loading_NvidiaVfxFG_0" xml:space="preserve">
     <value>Loading NVIDIA video frame-gen model, topping up FPS…</value>
   </data>

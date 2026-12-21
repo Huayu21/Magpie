@@ -42,6 +42,7 @@
 #include "TextureHelper.h"
 #include "Win32Helper.h"
 #include "DLSSFrameGenerator.h"
+#include "FrayxelFrameGenerator.h"
 #include "OpticalFlowSettings.h"
 #include "DLSSSRUpscaler.h"
 #include "FSR2Upscaler.h"
@@ -454,6 +455,9 @@ void Renderer::_SyncBackendProfilingState() noexcept {
 	if (_dlssFrameGenerator) {
 		_dlssFrameGenerator->SetProfilerEnabled(profiling);
 	}
+	if (_frayxelFrameGenerator) {
+		_frayxelFrameGenerator->SetProfilerEnabled(profiling);
+	}
 	_frameGuidanceService.SetTimingEnabled(profiling);
 }
 
@@ -608,7 +612,8 @@ ScalingError Renderer::Initialize(HWND hwndAttach, OverlayOptions& overlayOption
 	_isFSR3FrameGenerationActive = frameGeneration.first == FrameGenerationEffectKind::FSR3;
 	_configuredFrameGenerationMultiplier = 1;
 	_frameSyncUsesSharedSlot = frameGeneration.first != FrameGenerationEffectKind::DLSS &&
-		frameGeneration.first != FrameGenerationEffectKind::NvidiaVfx;
+		frameGeneration.first != FrameGenerationEffectKind::NvidiaVfx &&
+		frameGeneration.first != FrameGenerationEffectKind::Frayxel;
 	std::optional<XeSSFGVariant> xessVariant;
 	uint32_t xessFrameGenerationMultiplier = 2;
 	for (const EffectOption& effect : effects) {
@@ -617,7 +622,8 @@ ScalingError Renderer::Initialize(HWND hwndAttach, OverlayOptions& overlayOption
 		if (kind != FrameGenerationEffectKind::None) {
 			_configuredFrameGenerationMultiplier = (kind == FrameGenerationEffectKind::XeSSX2 || kind == FrameGenerationEffectKind::FSR3) ? 2u :
 				static_cast<uint32_t>(ReadIntegralEffectParameter(effect, "multiplier", 2,
-					kind == FrameGenerationEffectKind::NvidiaVfx ? 8 : 4,
+					kind == FrameGenerationEffectKind::NvidiaVfx ? 8 :
+					kind == FrameGenerationEffectKind::Frayxel ? 6 : 4,
 					2));
 		}
 		if (kind != FrameGenerationEffectKind::XeSSX2 &&
@@ -673,7 +679,8 @@ ScalingError Renderer::Initialize(HWND hwndAttach, OverlayOptions& overlayOption
 	const DXGI_ADAPTER_DESC1 adapterDesc =
 		LogAdapter(_frontendResources.GetGraphicsAdapter());
 	ForegroundPresentationPath presentationPath = _isFSR3FrameGenerationActive ? ForegroundPresentationPath::FSR3Proxy : xessVariant ? ForegroundPresentationPath::XeSSProxy :
-		(frameGeneration.first == FrameGenerationEffectKind::DLSS || frameGeneration.first == FrameGenerationEffectKind::NvidiaVfx) ? ForegroundPresentationPath::DLSSFrontendDXGI :
+		(frameGeneration.first == FrameGenerationEffectKind::DLSS || frameGeneration.first == FrameGenerationEffectKind::NvidiaVfx ||
+			frameGeneration.first == FrameGenerationEffectKind::Frayxel) ? ForegroundPresentationPath::DLSSFrontendDXGI :
 		ForegroundPresentationPath::OrdinaryDXGI;
 	if (!_HasProxyFrameGenerator() && ScalingWindow::Get().Options().IsDirectFlipDisabled())
 		presentationPath = ForegroundPresentationPath::Composition;
@@ -783,6 +790,7 @@ ScalingError Renderer::Initialize(HWND hwndAttach, OverlayOptions& overlayOption
 		});
 	if (_frameSyncEnabled || frameGeneration.first == FrameGenerationEffectKind::DLSS ||
 		frameGeneration.first == FrameGenerationEffectKind::NvidiaVfx ||
+		frameGeneration.first == FrameGenerationEffectKind::Frayxel ||
 		_HasProxyFrameGenerator() || _hasHeavyGpuWorkload) {
 		_frameSyncConsumedEvent.reset(CreateEventW(nullptr, FALSE, FALSE, nullptr));
 		if (!_frameSyncConsumedEvent) {
@@ -3869,7 +3877,10 @@ ID3D11Texture2D* Renderer::_BuildEffects() noexcept {
 	_nativeEffectBackends.resize(effectCount);
 	_dlssFgConsecutiveFailures = 0;
 	_dlssFgRecoveryAttempts = 0;
+	_frayxelConsecutiveFailures = 0;
+	_frayxelRecoveryAttempts = 0;
 	std::optional<DLSSFrameGenerationSettings> dlssFrameGenerationSettings;
+	std::optional<FrayxelFrameGenerationSettings> frayxelFrameGenerationSettings;
 
 	ID3D11Texture2D* inOutTexture = _frameSource->GetPipelineTexture();
 	if (!_frameSource->PrepareHdrOutputForResize()) {
@@ -3972,6 +3983,25 @@ ID3D11Texture2D* Renderer::_BuildEffects() noexcept {
 			};
 		}
 
+		if (ClassifyFrameGenerationEffect(effects[i].name) == FrameGenerationEffectKind::Frayxel) {
+			if (frayxelFrameGenerationSettings) {
+				Logger::Get().Error("Only one Frayxel Frame Generation effect is allowed");
+				return nullptr;
+			}
+			auto getFrayxelParameter = [&](std::string_view name, float defaultValue) {
+				auto it = effects[i].parameters.find(std::string(name));
+				return it == effects[i].parameters.end() ? defaultValue : it->second;
+			};
+			frayxelFrameGenerationSettings = FrayxelFrameGenerationSettings{
+				.multiplier = std::clamp(
+					(uint32_t)std::lround(getFrayxelParameter("multiplier", 2.0f)),
+					2u, 6u),
+				.shaderVariant = std::clamp(
+					(uint32_t)std::lround(getFrayxelParameter("shaderVariant", 0.0f)),
+					0u, 1u)
+			};
+		}
+
 		// 释放 CSO 内存，不再需要它们
 		for (EffectPassDesc& passDesc : _effectDescs[i].passes) {
 			passDesc.cso = nullptr;
@@ -3991,6 +4021,13 @@ ID3D11Texture2D* Renderer::_BuildEffects() noexcept {
 		_ReportStartupProgress(StartupStage::DLSSFG);
 		if (!_InitializeDLSSFrameGenerator(
 			inOutTexture, *dlssFrameGenerationSettings)) {
+			return nullptr;
+		}
+	}
+	if (frayxelFrameGenerationSettings) {
+		_ReportStartupProgress(StartupStage::FrayxelFG);
+		if (!_InitializeFrayxelFrameGenerator(
+			inOutTexture, *frayxelFrameGenerationSettings)) {
 			return nullptr;
 		}
 	}
@@ -4688,6 +4725,13 @@ ID3D11Texture2D* Renderer::_ResizeEffects() noexcept {
 			return nullptr;
 		}
 	}
+	if (_frayxelFrameGenerator) {
+		const FrayxelFrameGenerationSettings settings =
+			_frayxelFrameGenerator->Settings();
+		if (!_InitializeFrayxelFrameGenerator(inOutTexture, settings)) {
+			return nullptr;
+		}
+	}
 
 	_effectFrameStates.resize(_effectDrawers.size());
 	_effectOutputFrames.resize(_effectDrawers.size());
@@ -4733,7 +4777,8 @@ void Renderer::_UpdateNvidiaVfxDescriptions() {
 
 uint32_t Renderer::_SoftwareFrameMultiplier() const noexcept {
 	return _nvidiaVfxFrameGenerator ? _nvidiaVfxFrameGenerator->Multiplier() :
-		_dlssFrameGenerator ? _dlssFrameGenerator->Multiplier() : 1u;
+		_dlssFrameGenerator ? _dlssFrameGenerator->Multiplier() :
+		_frayxelFrameGenerator ? _frayxelFrameGenerator->Multiplier() : 1u;
 }
 
 bool Renderer::_InitializeNvidiaVfxFrameGenerator() noexcept {
@@ -4926,6 +4971,99 @@ bool Renderer::_InitializeDLSSFrameGenerator(
 	return true;
 }
 
+bool Renderer::_InitializeFrayxelFrameGenerator(
+	ID3D11Texture2D* input,
+	const FrayxelFrameGenerationSettings& settings
+) noexcept {
+	if (_frayxelFrameGenerator) {
+		if (!_frayxelFrameGenerator->Drain()) {
+			Logger::Get().Warn("Drain old FrayxelFG stream before rebuild failed");
+			return false;
+		}
+		_frayxelFrameGenerator.reset();
+	}
+	auto frameGenerator = std::make_unique<FrayxelFrameGenerator>();
+	Logger::DiagnosticCapture diagnostic;
+	if (!frameGenerator->Initialize(_backendResources, input, settings)) {
+		_backendInitError = ScalingError::FrameGenerationInitFailed;
+		_backendInitContext = "FrayxelFG\\Frayxel_FrameGeneration";
+		_backendInitContext += "\n" + diagnostic.Details();
+		_backendInitSystemError = diagnostic.SystemError();
+		return false;
+	}
+	_captureCadence.Reset();
+	_captureSequence = 0;
+	_captureCadenceQueueWait = {};
+	_synchronousPresentInterval = _captureCadence.Interval(frameGenerator->Multiplier(), _baseFrameRateLimit);
+	const double refreshRate = GetDisplayRefreshRate(ScalingWindow::Get().Handle());
+	const double theoreticalOutput = _frameRateFilterTarget > 0.0f ?
+		double(_frameRateFilterTarget) * frameGenerator->Multiplier() : 0.0;
+	Logger::Get().Info(fmt::format(
+		"FrayxelFG capacity: displayRefresh={:.3f} Hz baseTarget={} requested={}x "
+		"active={}x theoreticalOutput={}",
+		refreshRate,
+		_frameRateFilterTarget > 0.0f ?
+			fmt::format("{:.3f} FPS", _frameRateFilterTarget) : "unlimited",
+		settings.multiplier, frameGenerator->Multiplier(),
+		theoreticalOutput > 0.0 ?
+			fmt::format("{:.3f} FPS", theoreticalOutput) : "capture-driven"));
+	if (refreshRate > 0.0 && theoreticalOutput > refreshRate * 1.05) {
+		Logger::Get().Warn(fmt::format(
+			"FrayxelFG requested output {:.1f} FPS exceeds the {:.1f} Hz display; "
+			"higher multipliers may reduce real-frame rate without increasing "
+			"visible presentation rate",
+			theoreticalOutput, refreshRate));
+	}
+	_frayxelFrameGenerator = std::move(frameGenerator);
+	_SyncBackendProfilingState();
+	return true;
+}
+
+void Renderer::_HandleFrayxelFrameGenerationFailure(ID3D11Texture2D* input) noexcept {
+	if (!_frayxelFrameGenerator) {
+		return;
+	}
+
+	++_frayxelConsecutiveFailures;
+	if (_frayxelConsecutiveFailures == 1) {
+		Logger::Get().Warn(
+			"Frayxel Frame Generation failed; resetting history and presenting real frames");
+		_frayxelFrameGenerator->RequestHistoryReset();
+		return;
+	}
+
+	if (_frayxelRecoveryAttempts == 0) {
+		++_frayxelRecoveryAttempts;
+		const FrayxelFrameGenerationSettings settings =
+			_frayxelFrameGenerator->Settings();
+		Logger::Get().Warn("Frayxel Frame Generation failed again; recreating the stream once");
+		if (_InitializeFrayxelFrameGenerator(input, settings)) {
+			_frayxelConsecutiveFailures = 0;
+			return;
+		}
+	}
+
+	_DisableFrayxelFrameGenerationForSession();
+}
+
+void Renderer::_DisableFrayxelFrameGenerationForSession() noexcept {
+	if (_frayxelFrameGenerator && !_frayxelFrameGenerator->Drain()) {
+		Logger::Get().Warn("Drain FrayxelFG stream before disabling failed");
+	}
+	_frayxelFrameGenerator.reset();
+	_synchronousPresentInterval = {};
+	if (_frameSyncEnabled) {
+		// A failed FG session no longer reaches the FG input gate.
+		_stepTimer.Initialize(0, static_cast<float>(_FrameSyncFrameRate()), true);
+	}
+	Logger::Get().Error(
+		"Frayxel Frame Generation was disabled for this scaling session after repeated failures");
+	const auto& options = ScalingWindow::Get().Options();
+	if (options.reportErrorDetails) options.reportErrorDetails(
+		ScalingWindow::Get().SrcTracker().Handle(), ScalingError::FrameGenerationDisabled,
+		"FrayxelFG\\Frayxel_FrameGeneration", 0);
+}
+
 void Renderer::_HandleDLSSFrameGenerationFailure(ID3D11Texture2D* input) noexcept {
 	const auto priorityCheck = wil::scope_exit([this] { _EnsureGpuPriority(true); });
 	if (!_dlssFrameGenerator) {
@@ -5088,6 +5226,10 @@ bool Renderer::_DrainNgxConsumers() noexcept {
 		Logger::Get().Warn("Drain DLSSFG queue failed");
 		succeeded = false;
 	}
+	if (_frayxelFrameGenerator && !_frayxelFrameGenerator->Drain()) {
+		Logger::Get().Warn("Drain FrayxelFG stream failed");
+		succeeded = false;
+	}
 	for (const auto& backend : _nativeEffectBackends) {
 		if (backend && !backend->Drain()) {
 			Logger::Get().Warn("Drain native NGX backend queue failed");
@@ -5098,7 +5240,7 @@ bool Renderer::_DrainNgxConsumers() noexcept {
 }
 
 bool Renderer::_ReleaseNgxConsumers() noexcept {
-	const bool hasConsumers = _dlssFrameGenerator || _nvidiaVfxFrameGenerator ||
+	const bool hasConsumers = _dlssFrameGenerator || _nvidiaVfxFrameGenerator || _frayxelFrameGenerator ||
 		std::ranges::any_of(_nativeEffectBackends, [](const auto& backend) { return bool(backend); });
 	if (!hasConsumers) {
 		if (_publicationUsesGpuOrdering) {
@@ -5116,6 +5258,7 @@ bool Renderer::_ReleaseNgxConsumers() noexcept {
 	if (!drained) Logger::Get().Warn("Native consumer drain failed; retiring failed consumers instead of starting a replacement");
 	_dlssFrameGenerator.reset();
 	_nvidiaVfxFrameGenerator.reset();
+	_frayxelFrameGenerator.reset();
 	_vfxSourceTexture = nullptr; _vfxPostInput = nullptr;
 	_nativeEffectBackends.clear();
 	_effectCudaOutputNeedsD3D11Export.clear();
@@ -5195,7 +5338,7 @@ HANDLE Renderer::_CreateSharedTexture(ID3D11Texture2D* effectsOutput) noexcept {
 	}
 	SIZE textureSize = { (LONG)desc.Width, (LONG)desc.Height };
 	_dlssFgHdrNormalizationScale = 1.0f;
-	if (hdrEnabled && _dlssFrameGenerator && _frameSource && desc.Format == DXGI_FORMAT_R16G16B16A16_FLOAT) {
+	if (hdrEnabled && (_dlssFrameGenerator || _frayxelFrameGenerator) && _frameSource && desc.Format == DXGI_FORMAT_R16G16B16A16_FLOAT) {
 		const auto color = _pipelineOutputMetadata.color;
 		if (color.IsValid() && std::isfinite(color.sdrWhiteNits) && color.sdrWhiteNits > 0.0f) {
 			_dlssFgHdrNormalizationScale = 80.0f / color.sdrWhiteNits;
@@ -5440,9 +5583,10 @@ HANDLE Renderer::_CreateSharedTexture(ID3D11Texture2D* effectsOutput) noexcept {
 	const bool auditedWgcNative = hasAuditedNative && onlyAuditedNative &&
 		options.captureMethod == CaptureMethod::GraphicsCapture;
 	const bool auditedFg = (_isXeSSFrameGenerationActive || _isFSR3FrameGenerationActive ||
-		_dlssFrameGenerator || _nvidiaVfxFrameGenerator) && onlyAuditedNative;
+		_dlssFrameGenerator || _nvidiaVfxFrameGenerator || _frayxelFrameGenerator) && onlyAuditedNative;
 	_gpuOrderedPureHlsl = !hasAnyNative &&
-		!_nvidiaVfxFrameGenerator && !_dlssFrameGenerator && !_HasProxyFrameGenerator() &&
+		!_nvidiaVfxFrameGenerator && !_dlssFrameGenerator && !_frayxelFrameGenerator &&
+		!_HasProxyFrameGenerator() &&
 		options.captureMethod == CaptureMethod::GraphicsCapture;
 	_publicationUsesGpuOrdering = auditedWgcNative || auditedFg || _gpuOrderedPureHlsl;
 	_lastPublishedContentFence = 0;
@@ -5771,7 +5915,7 @@ void Renderer::_BackendThreadProc() noexcept {
 			_fgInputClock.Submitted(now);
 			_CompleteBackendFrame(input.get(), std::exchange(_pendingFrameGenerationHasPhysicalCapture, false), _captureSequence);
 			_backendContentInFlight.store(false, std::memory_order_release);
-			if (!_dlssFrameGenerator || !_synchronousFramePresentationEnabled.load(std::memory_order_acquire)) {
+			if ((!_dlssFrameGenerator && !_frayxelFrameGenerator) || !_synchronousFramePresentationEnabled.load(std::memory_order_acquire)) {
 				PostMessage(ScalingWindow::Get().Handle(), CommonSharedConstants::WM_FRONTEND_RENDER, 0, 0);
 			}
 			continue;
@@ -6337,6 +6481,7 @@ void Renderer::_BackendRender(
 			}
 			if (_dlssFrameGenerator) _dlssFrameGenerator->RequestHistoryReset();
 			if (_nvidiaVfxFrameGenerator) _nvidiaVfxFrameGenerator->RequestHistoryReset();
+			if (_frayxelFrameGenerator) _frayxelFrameGenerator->RequestHistoryReset();
 		}
 		if (sequence != _captureSequence) {
 			_captureEffectFrameCount = 0;
@@ -6945,6 +7090,7 @@ void Renderer::_CompleteBackendFrame(
 		// DLSS FG depends on contiguous optical-flow history; VFG computes its
 		// own internal flow and shot-change detection between sequential pairs.
 		if (_dlssFrameGenerator) _dlssFrameGenerator->RequestHistoryReset();
+		if (_frayxelFrameGenerator) _frayxelFrameGenerator->RequestHistoryReset();
 	}
 	if (_frameSyncEnabled) _baseFrameRateLimit = _FrameSyncFrameRate();
 	if (_HasSoftwareFrameGenerator()) _synchronousPresentInterval =
@@ -7055,6 +7201,60 @@ void Renderer::_CompleteBackendFrame(
 					for (uint32_t i = 0; i < _activeEffectDescs.size(); ++i) {
 						if (ClassifyFrameGenerationEffect(_activeEffectDescs[i]->name) == FrameGenerationEffectKind::DLSS) {
 							_effectsProfiler.SetExternalEffectTiming(i, dlssFgMs, _dlssFrameGenerator->LastGeneratedCount(), false);
+							break;
+						}
+					}
+				}
+			}
+		}
+	}
+	if (_frayxelFrameGenerator && newOutputContent) {
+		ID3D11Texture2D* frayxelInput = effectsOutput;
+		const bool normalizeFrayxelHdr = _dlssFgNormalizedInput && _dlssFgCanonicalGenerated &&
+			_pipelineOutputMetadata.color.IsValid() &&
+			std::isfinite(_pipelineOutputMetadata.color.sdrWhiteNits) &&
+			_pipelineOutputMetadata.color.sdrWhiteNits > 0.0f &&
+			std::abs(_pipelineOutputMetadata.color.sdrWhiteNits - 80.0f) > 1e-3f;
+		if (normalizeFrayxelHdr) {
+			// Reuse the DLSSFG canonical-to-bounded bridge: Frayxel scRGB mode
+			// expects 1.0 == 80 nits, matching the bounded FP16 intermediate.
+			if (!_hdrPresentationAdapter.ConvertHdrToBounded(
+				effectsOutput, _dlssFgNormalizedInput.get(),
+				HdrColorTransform::ForFrame(_pipelineOutputMetadata.color),
+				1.0f)) {
+				Logger::Get().Error("FrayxelFG canonical-to-bounded input conversion failed");
+				return;
+			}
+			frayxelInput = _dlssFgNormalizedInput.get();
+		}
+		const bool generated = _frayxelFrameGenerator->Draw(
+			frayxelInput,
+			_processedFrame.frameId,
+			[this, captureSequence, normalizeFrayxelHdr](ID3D11Texture2D* generatedFrame, uint64_t) {
+				ID3D11Texture2D* canonicalGenerated = generatedFrame;
+				if (normalizeFrayxelHdr) {
+					if (!_hdrPresentationAdapter.ConvertBoundedToHdr(
+						generatedFrame, _dlssFgCanonicalGenerated.get(),
+						HdrColorTransform::ForFrame(_pipelineOutputMetadata.color),
+						1.0f)) {
+						Logger::Get().Error("FrayxelFG bounded-to-canonical output conversion failed");
+						return false;
+					}
+					canonicalGenerated = _dlssFgCanonicalGenerated.get();
+				}
+				return _PublishBackendTexture(canonicalGenerated, true, true, captureSequence,
+					_frameSource ? _frameSource->ResourceGeneration() : 0, 0);
+			});
+		if (!generated) {
+			_HandleFrayxelFrameGenerationFailure(effectsOutput);
+		} else {
+			_frayxelConsecutiveFailures = 0;
+			if (_effectsProfiler.IsProfiling()) {
+				const float frayxelMs = _frayxelFrameGenerator->LastGpuMilliseconds();
+				if (frayxelMs > 0.0f) {
+					for (uint32_t i = 0; i < _activeEffectDescs.size(); ++i) {
+						if (ClassifyFrameGenerationEffect(_activeEffectDescs[i]->name) == FrameGenerationEffectKind::Frayxel) {
+							_effectsProfiler.SetExternalEffectTiming(i, frayxelMs, _frayxelFrameGenerator->LastGeneratedCount(), false);
 							break;
 						}
 					}

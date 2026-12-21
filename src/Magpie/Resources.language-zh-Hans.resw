@@ -3979,6 +3979,12 @@
   <data name="Loading_DLSSFG_1" xml:space="preserve">
     <value>正在建立 NGX 插帧管线，帧率翻倍倒计时…</value>
   </data>
+  <data name="Loading_FrayxelFG_0" xml:space="preserve">
+    <value>正在启动 Frayxel 帧生成引擎，准备凭空变出新帧…</value>
+  </data>
+  <data name="Loading_FrayxelFG_1" xml:space="preserve">
+    <value>正在构建 Frayxel 光流管线，FPS 提升即将到来…</value>
+  </data>
   <data name="Loading_NvidiaVfxFG_0" xml:space="preserve">
     <value>正在加载 NVIDIA 视频插帧模型，正在给帧率充值…</value>
   </data>

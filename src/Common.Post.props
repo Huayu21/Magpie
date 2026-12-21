@@ -35,6 +35,8 @@
       <AdditionalIncludeDirectories Condition="$(EnableXeSSZeroMV) And '$(Platform)' == 'x64'">$(XeSSSdkDir)\inc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
 	  <PreprocessorDefinitions Condition="$(EnableXeSSFrameGeneration) And '$(Platform)' == 'x64'">MP_ENABLE_XESS_FRAME_GENERATION;%(PreprocessorDefinitions)</PreprocessorDefinitions>
 	  <AdditionalIncludeDirectories Condition="$(EnableXeSSFrameGeneration) And '$(Platform)' == 'x64'">$(XeSSSdkDir)\inc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions Condition="$(EnableFrayxelFrameGeneration) And '$(Platform)' == 'x64'">MP_ENABLE_FRAYXEL_FRAME_GENERATION;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories Condition="$(EnableFrayxelFrameGeneration) And '$(Platform)' == 'x64'">$(FrayxelSdkDir)\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions Condition="$(EnableRTXVideoDenoise) And '$(Platform)' == 'x64'">MP_ENABLE_RTX_VIDEO_DENOISE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalIncludeDirectories Condition="$(EnableRTXVideoDenoise) And '$(Platform)' == 'x64'">$(VFXSdkDir)\nvvfx\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions Condition="$(EnableNvidiaVfx) And '$(Platform)' == 'x64'">MP_ENABLE_NVIDIA_VFX;%(PreprocessorDefinitions)</PreprocessorDefinitions>

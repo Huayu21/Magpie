@@ -451,6 +451,12 @@ private:
 	) noexcept;
 	void _HandleDLSSFrameGenerationFailure(ID3D11Texture2D* input) noexcept;
 	void _DisableDLSSFrameGenerationForSession() noexcept;
+	bool _InitializeFrayxelFrameGenerator(
+		ID3D11Texture2D* input,
+		const struct FrayxelFrameGenerationSettings& settings
+	) noexcept;
+	void _HandleFrayxelFrameGenerationFailure(ID3D11Texture2D* input) noexcept;
+	void _DisableFrayxelFrameGenerationForSession() noexcept;
 	bool _DrainNgxConsumers() noexcept;
 	bool _DrainBackendPublication() noexcept;
 	bool _WaitForPublicationFence(uint64_t value, HRESULT registration, const char* operation) noexcept;
@@ -588,6 +594,7 @@ private:
 	std::vector<std::unique_ptr<class NativeEffectBackend>> _nativeEffectBackends;
 	std::vector<bool> _effectCudaOutputNeedsD3D11Export;
 	std::unique_ptr<class DLSSFrameGenerator> _dlssFrameGenerator;
+	std::unique_ptr<class FrayxelFrameGenerator> _frayxelFrameGenerator;
 	std::unique_ptr<class NvidiaVfxFrameGenerator> _nvidiaVfxFrameGenerator;
 	NvidiaVfxExecutionPlan _vfxExecutionPlan;
 	winrt::com_ptr<ID3D11Texture2D> _vfxSourceTexture, _vfxPostInput;
@@ -609,7 +616,7 @@ private:
 	mutable std::mutex _vfxDescriptionMutex;
 	std::vector<std::string> _vfxDescriptions;
 	void _UpdateNvidiaVfxDescriptions();
-	bool _HasSoftwareFrameGenerator() const noexcept { return _dlssFrameGenerator || _nvidiaVfxFrameGenerator; }
+	bool _HasSoftwareFrameGenerator() const noexcept { return _dlssFrameGenerator || _nvidiaVfxFrameGenerator || _frayxelFrameGenerator; }
 	uint32_t _SoftwareFrameMultiplier() const noexcept;
 	bool _InitializeNvidiaVfxFrameGenerator() noexcept;
 	bool _DrawNvidiaVfxPostEffects(ID3D11Texture2D* input, uint32_t index, uint32_t multiplier,
@@ -618,6 +625,8 @@ private:
 	void _LogNvidiaVfxMeasurements() noexcept;
 	uint32_t _dlssFgConsecutiveFailures = 0;
 	uint32_t _dlssFgRecoveryAttempts = 0;
+	uint32_t _frayxelConsecutiveFailures = 0;
+	uint32_t _frayxelRecoveryAttempts = 0;
 
 	StepTimer _stepTimer;
 	std::atomic<uint64_t> _successfulPresentCalls = 0, _failedPresentCalls = 0;

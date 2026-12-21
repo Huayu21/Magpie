@@ -165,6 +165,7 @@
     <ClInclude Include="DLSSSRUpscaler.h" />
     <ClInclude Include="include\DLSSSRParameters.h" />
     <ClInclude Include="DLSSFrameGenerator.h" />
+    <ClInclude Include="FrayxelFrameGenerator.h" />
     <ClInclude Include="include\DlssgSm86Runtime.h" />
     <ClInclude Include="NgxFeatureDiscovery.h" />
     <ClInclude Include="include\DlssgSm86Policy.h" />
@@ -318,6 +319,7 @@
     <ClCompile Include="WindowHelper.cpp" />
     <ClCompile Include="DLSSSRUpscaler.cpp" />
     <ClCompile Include="DLSSFrameGenerator.cpp" />
+    <ClCompile Include="FrayxelFrameGenerator.cpp" />
     <ClCompile Include="DlssgSm86Runtime.cpp" />
     <ClCompile Include="DLSSNRFilter.cpp" />
     <ClCompile Include="DLSSNRTemporal.cpp" />

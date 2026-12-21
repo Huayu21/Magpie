@@ -787,6 +787,14 @@
     <Copy SourceFiles="$(FSR2RuntimeDir)\ffx_fsr2_api_x64.dll;$(FSR2RuntimeDir)\ffx_fsr2_api_dx11_x64.dll" DestinationFolder="$(OutDir)" />
     <Copy SourceFiles="$(FSR2SdkDir)\LICENSE.txt" DestinationFiles="$(OutDir)\AMD-FSR2-DX11-LICENSE.txt" />
   </Target>
+  <Target Name="ValidateFrayxelFrameGenerationSdk" BeforeTargets="PrepareForBuild" Condition="$(EnableFrayxelFrameGeneration) And '$(Platform)' == 'x64'">
+    <Error Condition="!Exists('$(FrayxelSdkDir)\include\frayxel_rt_d3d11.h')" Text="FrayxelFG requires the Frayxel SDK 0.7.5 D3D11 package. Set FrayxelSdkDir to the matching SDK root." />
+    <Error Condition="!Exists('$(FrayxelSdkDir)\bin\frayxel_gpu.dll')" Text="FrayxelFG runtime DLL is missing from FrayxelSdkDir." />
+  </Target>
+  <Target Name="CopyFrayxelFrameGenerationRuntime" AfterTargets="Build" Condition="$(EnableFrayxelFrameGeneration) And '$(Platform)' == 'x64'">
+    <Copy SourceFiles="$(FrayxelSdkDir)\bin\frayxel_gpu.dll" DestinationFolder="$(OutDir)" />
+    <Copy SourceFiles="$(FrayxelSdkDir)\LICENSE" DestinationFiles="$(OutDir)\Frayxel-SDK-LICENSE.txt" SkipUnchangedFiles="true" />
+  </Target>
   <Target Name="ValidateFSR3FrameGenerationSdk" BeforeTargets="PrepareForBuild" Condition="$(EnableFSR3FrameGeneration) And '$(Platform)' == 'x64'">
     <Error Condition="!Exists('$(FSR3SdkDir)\Kits\FidelityFX\framegeneration\include\ffx_framegeneration.h')" Text="FSR3FG requires FSR SDK 2.3.0. Set FSR3SdkDir to the matching SDK root." />
     <Error Condition="!Exists('$(FSR3SdkDir)\Kits\FidelityFX\signedbin\amd_fidelityfx_framegeneration_dx12.dll')" Text="FSR3FG signed provider DLL is missing from FSR3SdkDir." />

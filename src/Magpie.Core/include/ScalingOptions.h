@@ -114,12 +114,14 @@ enum class FrameGenerationEffectKind : uint8_t {
 	XeSSX2,
 	XeSSMultiFrame,
 	NvidiaVfx,
-	FSR3
+	FSR3,
+	Frayxel
 };
 
 inline FrameGenerationEffectKind ClassifyFrameGenerationEffect(
 	std::string_view name
 ) noexcept {
+	if (name == "FrayxelFG\\Frayxel_FrameGeneration") return FrameGenerationEffectKind::Frayxel;
 	if (name == "FSR3FG\\FSR3_FrameGeneration") return FrameGenerationEffectKind::FSR3;
 	if (name == "NvidiaVFX\\VFG") return FrameGenerationEffectKind::NvidiaVfx;
 	if (name == "DLSSFG\\DLSS_FrameGeneration") {
@@ -137,6 +139,7 @@ inline FrameGenerationEffectKind ClassifyFrameGenerationEffect(
 inline FrameGenerationEffectKind ClassifyFrameGenerationEffect(
 	std::wstring_view name
 ) noexcept {
+	if (name == L"FrayxelFG\\Frayxel_FrameGeneration") return FrameGenerationEffectKind::Frayxel;
 	if (name == L"FSR3FG\\FSR3_FrameGeneration") return FrameGenerationEffectKind::FSR3;
 	if (name == L"NvidiaVFX\\VFG") return FrameGenerationEffectKind::NvidiaVfx;
 	if (name == L"DLSSFG\\DLSS_FrameGeneration") {
