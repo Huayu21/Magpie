@@ -1,0 +1,145 @@
+name: slint-probe
+
+on:
+  push:
+    paths:
+      - .github/workflows/slint-probe.yml
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: windows-2025
+    steps:
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Download Slint assets
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dl = "$env:RUNNER_TEMP\slint-dl"
+          New-Item -ItemType Directory -Force -Path $dl | Out-Null
+          $files = @(
+            @{ Name = 'Slint-cpp-1.19.1-win64-MSVC-AMD64.exe'; Url = 'https://github.com/slint-ui/slint/releases/download/v1.19.1/Slint-cpp-1.19.1-win64-MSVC-AMD64.exe'; Sha = '0f859dad80517120094cce5acace65c4cace24bd25329f29806ad1d8c561a4be' },
+            @{ Name = 'slint-compiler-Windows-AMD64.tar.gz'; Url = 'https://github.com/slint-ui/slint/releases/download/v1.19.1/slint-compiler-Windows-AMD64.tar.gz'; Sha = '3f6e53baf675216e6f801b481014e1da6673bc66da706f373615992388361591' }
+          )
+          foreach ($f in $files) {
+            $dest = Join-Path $dl $f.Name
+            curl.exe -fsSL --retry 3 -o $dest $f.Url
+            $h = (Get-FileHash -Algorithm SHA256 $dest).Hash.ToLowerInvariant()
+            Write-Host "$($f.Name) sha256=$h len=$((Get-Item $dest).Length)"
+            if ($h -ne $f.Sha) { throw "sha mismatch for $($f.Name)" }
+          }
+
+      - name: Silent install Slint package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dl = "$env:RUNNER_TEMP\slint-dl"
+          $sdk = "$env:RUNNER_TEMP\slint-sdk"
+          if (Test-Path $sdk) { Remove-Item -Recurse -Force $sdk }
+          New-Item -ItemType Directory -Force -Path $sdk | Out-Null
+          $p = Start-Process -FilePath "$dl\Slint-cpp-1.19.1-win64-MSVC-AMD64.exe" -ArgumentList '/S', "/D=$sdk" -Wait -PassThru -NoNewWindow
+          Write-Host "installer exit code: $($p.ExitCode)"
+          Write-Host '--- sdk top level ---'
+          Get-ChildItem -Force $sdk | ForEach-Object { $_.Mode + ' ' + $_.Name }
+          Write-Host '--- sdk tree (files) ---'
+          Get-ChildItem -Recurse -File $sdk | ForEach-Object { $_.FullName.Substring($sdk.Length + 1) + ' ' + $_.Length } | Sort-Object
+
+      - name: Extract compiler tarball
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dl = "$env:RUNNER_TEMP\slint-dl"
+          $cc = "$env:RUNNER_TEMP\slint-compiler"
+          if (Test-Path $cc) { Remove-Item -Recurse -Force $cc }
+          New-Item -ItemType Directory -Force -Path $cc | Out-Null
+          tar.exe -xzf "$dl\slint-compiler-Windows-AMD64.tar.gz" -C $cc
+          Write-Host '--- compiler dir ---'
+          Get-ChildItem -Recurse -File $cc | ForEach-Object { $_.FullName.Substring($cc.Length + 1) + ' ' + $_.Length }
+          & "$cc\slint-compiler.exe" --version
+          & "$cc\slint-compiler.exe" --help
+
+      - name: Inspect slint headers and dll exports
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sdk = "$env:RUNNER_TEMP\slint-sdk"
+          foreach ($cand in @("$sdk\include\slint\slint-platform.h", "$sdk\include\slint\slint.h")) {
+            if (Test-Path $cand) {
+              Write-Host "--- $cand (feature guards) ---"
+              Select-String -Path $cand -Pattern 'SLINT_FEATURE_|class SoftwareRenderer|SoftwareRenderer\(|class SkiaRenderer|from_win32' | ForEach-Object { $_.LineNumber.ToString() + ': ' + $_.Line.Trim() }
+            } else { Write-Host "MISSING $cand" }
+          }
+          $dll = Get-ChildItem -Recurse -Filter 'slint_cpp.dll' $sdk -ErrorAction SilentlyContinue | Select-Object -First 3
+          $dll | ForEach-Object { Write-Host "DLL: $($_.FullName) $($_.Length)" }
+          $lib = Get-ChildItem -Recurse -Filter 'slint_cpp.lib' $sdk -ErrorAction SilentlyContinue | Select-Object -First 3
+          $lib | ForEach-Object { Write-Host "LIB: $($_.FullName) $($_.Length)" }
+          if ($dll) {
+            $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
+            Write-Host "dumpbin: $vs"
+            if ($vs) {
+              $out = & $vs /nologo /exports $dll[0].FullName
+              Write-Host "--- exported slint_software / renderer / backend symbols ---"
+              $out | Select-String -Pattern 'software|skia|winit|fontdb|renderer|platform_' | Select-Object -First 80 | ForEach-Object { $_.Line.Trim() }
+              Write-Host "--- total exports ---"
+              ($out | Select-String -Pattern '^\s+\d+\s+[0-9A-F]+\s+[0-9A-F]+\s+\S' | Measure-Object).Count
+            }
+          }
+
+      - name: Compile test slint with local compiler and cl
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sdk = "$env:RUNNER_TEMP\slint-sdk"
+          $cc = "$env:RUNNER_TEMP\slint-compiler\slint-compiler.exe"
+          $t = "$env:RUNNER_TEMP\slint-test"
+          New-Item -ItemType Directory -Force -Path $t | Out-Null
+          @'
+          import { Button } from "std-widgets.slint";
+          export component AppWindow inherits Window {
+              title: "probe";
+              width: 400px; height: 300px;
+              background: #0B1F1A;
+              Text { text: "hello"; color: #E6F4EE; font-size: 18px; }
+              Button { text: "ok"; }
+          }
+          '@ | Set-Content -Encoding utf8 "$t\app.slint"
+          & $cc "$t\app.slint" -f cpp -o "$t\app.h" --embed-resources=embed-for-software-renderer --style fluent --edition 1.19
+          Write-Host "generated app.h: $((Get-Item "$t\app.h").Length) bytes"
+          $vcvars = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find 'VC\Auxiliary\Build\vcvars64.bat' | Select-Object -First 1
+          Write-Host "vcvars: $vcvars"
+          @'
+          #include <slint.h>
+          #include <slint-platform.h>
+          #include "app.h"
+          #include <cstdio>
+          int main() {
+              bool hasSw = false;
+          #ifdef SLINT_FEATURE_RENDERER_SOFTWARE
+              hasSw = true;
+          #endif
+              std::printf("has_software=%d\n", hasSw);
+              return 0;
+          }
+          '@ | Set-Content -Encoding utf8 "$t\test.cpp"
+          $bat = "$t\build.bat"
+          @"
+          @echo off
+          call "$vcvars" >nul
+          cd /d "$t"
+          cl /nologo /std:c++20 /EHsc /MD /DUNICODE /D_UNICODE /DSLINT_FEATURE_RENDERER_SOFTWARE /I "$sdk\include\slint" /I "$sdk\include\slint\private" /I "$t" test.cpp /Fe:test_sw.exe
+          if errorlevel 1 echo CL_SW_FAILED
+          cl /nologo /std:c++20 /EHsc /MD /DUNICODE /D_UNICODE /I "$sdk\include\slint" /I "$sdk\include\slint\private" /I "$t" test.cpp /Fe:test_plain.exe
+          if errorlevel 1 echo CL_PLAIN_FAILED
+          "@ | Set-Content -Encoding ascii $bat
+          cmd /c $bat
+          if (Test-Path "$t\test_sw.exe") { & "$t\test_sw.exe" }
+          if (Test-Path "$t\test_plain.exe") { & "$t\test_plain.exe" }
+
+      - name: Probe summary resources
+        shell: pwsh
+        run: |
+          Write-Host "=== done ==="
