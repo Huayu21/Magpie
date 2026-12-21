@@ -332,7 +332,7 @@ BRIDGE_API bool magpie_bridge_write_config(const char* json) {
 	}
 	state.lastError.clear();
 	Logger::Get().Info(StrHelper::Concat("Magpie.Bridge: 配置已保存, ",
-		PathToUtf8(state.configPath), ", ", normalized.size(), " 字节"));
+		PathToUtf8(state.configPath), ", ", std::to_string(normalized.size()), " 字节"));
 	return true;
 }
 
