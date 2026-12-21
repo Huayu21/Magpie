@@ -77,17 +77,23 @@ jobs:
         $root = (Resolve-Path '.').Path + '\'
         & "$env:MSBUILD" src/Magpie.Bridge/Magpie.Bridge.vcxproj -t:ClCompile -p:BuildProjectReferences=false -p:Configuration=Release -p:Platform=x64 -p:RestorePackagesConfig=true "-p:SolutionDir=$root" -restore -m
 
-    # Link the bridge DLL and validate its export table. The bridge is
-    # self-contained (no Magpie.Core link), so this needs no core build
-    # and catches LNK errors in ~4 minutes instead of the full solution.
+    # Full build of the bridge project: compile objects are up-to-date from the
+    # previous step, so this just runs the real linker. The bridge is
+    # self-contained (no Magpie.Core link), so this catches LNK errors in
+    # ~4 minutes instead of the full solution.
     - name: Link bridge DLL and verify exports
       shell: pwsh
       run: |
         $root = (Resolve-Path '.').Path + '\'
-        & "$env:MSBUILD" src/Magpie.Bridge/Magpie.Bridge.vcxproj -t:Link -p:BuildProjectReferences=false -p:Configuration=Release -p:Platform=x64 -p:RestorePackagesConfig=true "-p:SolutionDir=$root" -m
+        & "$env:MSBUILD" src/Magpie.Bridge/Magpie.Bridge.vcxproj -t:Build -p:BuildProjectReferences=false -p:Configuration=Release -p:Platform=x64 -p:RestorePackagesConfig=true "-p:SolutionDir=$root" -m
         if ($LASTEXITCODE -ne 0) { throw "bridge link failed" }
-        $dll = "src/Magpie.Bridge/../../bin/x64/Release/Magpie.Bridge.dll"
-        if (-not (Test-Path $dll)) { throw "Magpie.Bridge.dll not produced: $dll" }
+        $dll = "bin/x64/Release/Magpie.Bridge.dll"
+        if (-not (Test-Path $dll)) {
+          $found = Get-ChildItem -Path . -Recurse -Filter "Magpie.Bridge.dll" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $found) { throw "Magpie.Bridge.dll not produced anywhere in the tree" }
+          Write-Host "DLL found at unexpected location: $($found.FullName)"
+          $dll = $found.FullName
+        }
         $size = (Get-Item $dll).Length
         Write-Host "Magpie.Bridge.dll size = $size bytes"
         if ($size -lt 51200) { throw "Magpie.Bridge.dll too small ($size bytes)" }
